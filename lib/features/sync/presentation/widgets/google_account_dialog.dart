@@ -46,10 +46,11 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
   Widget build(BuildContext context) {
     final state = widget.authCubit.state;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      backgroundColor: theme.dialogBackgroundColor,
+      backgroundColor: theme.colorScheme.surface,
       titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -58,12 +59,12 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppColors.primaryWarmLight,
+              color: isDark ? AppColors.darkContainer : AppColors.primaryWarmLight,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.cloud_sync_rounded,
-              color: AppColors.primaryWarmDark,
+              color: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
               size: 24,
             ),
           ),
@@ -82,6 +83,9 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
   }
 
   Widget _buildContent(BuildContext context, GoogleAuthState state) {
+    final theme = Theme.of(context);
+    final secondaryText = theme.colorScheme.onSurfaceVariant;
+
     if (state is GoogleAuthLoading) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
@@ -92,7 +96,7 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
             const SizedBox(height: 16),
             Text(
               state.message ?? 'Connecting to Google...',
-              style: const TextStyle(color: AppColors.textSecondaryLight),
+              style: TextStyle(color: secondaryText),
               textAlign: TextAlign.center,
             ),
           ],
@@ -108,11 +112,12 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.error_outline_rounded, color: Colors.red, size: 40),
+          Icon(Icons.error_outline_rounded,
+              color: theme.colorScheme.error, size: 40),
           const SizedBox(height: 12),
           Text(
             state.message,
-            style: const TextStyle(color: Colors.red, fontSize: 13),
+            style: TextStyle(color: theme.colorScheme.error, fontSize: 13),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
@@ -125,6 +130,10 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
   }
 
   Widget _buildAuthenticatedView(BuildContext context, GoogleUserEntity user) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final secondaryText = theme.colorScheme.onSurfaceVariant;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,15 +141,17 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.lightCardBackground,
+            color: isDark ? AppColors.darkCardBackground : AppColors.lightCardBackground,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.divider.withOpacity(0.5)),
+            border: Border.all(
+              color: isDark ? AppColors.dividerDark : AppColors.divider.withOpacity(0.5),
+            ),
           ),
           child: Row(
             children: [
               CircleAvatar(
                 radius: 24,
-                backgroundColor: AppColors.primaryWarmDark,
+                backgroundColor: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
                 backgroundImage:
                     user.photoUrl != null ? NetworkImage(user.photoUrl!) : null,
                 child: user.photoUrl == null
@@ -149,8 +160,10 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
                                 ? user.displayName![0]
                                 : user.email[0])
                             .toUpperCase(),
-                        style: const TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: isDark ? Colors.black : Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                       )
                     : null,
               ),
@@ -171,8 +184,8 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
                       ),
                     Text(
                       user.email,
-                      style: const TextStyle(
-                        color: AppColors.textSecondaryLight,
+                      style: TextStyle(
+                        color: secondaryText,
                         fontSize: 13,
                       ),
                       maxLines: 1,
@@ -193,10 +206,10 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
             Expanded(
               child: Text(
                 'Connected to Google Drive appDataFolder',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondaryLight,
-                      fontWeight: FontWeight.w500,
-                    ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: secondaryText,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -204,15 +217,17 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
         const SizedBox(height: 8),
         Row(
           children: [
-            const Icon(Icons.lock_rounded, color: AppColors.primaryWarmDark, size: 18),
+            Icon(Icons.lock_rounded,
+                color: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
+                size: 18),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'End-to-End Encryption key active (HKDF-SHA256)',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondaryLight,
-                      fontWeight: FontWeight.w500,
-                    ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: secondaryText,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -241,16 +256,16 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: widget.authCubit.lastSyncResult?.success == false
-                          ? Colors.red
-                          : AppColors.textPrimaryLight,
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurface,
                     ),
                   ),
                   if (widget.authCubit.lastSyncResult != null)
                     Text(
                       'Last: ${widget.authCubit.lastSyncResult!.syncedAt.toLocal().toString().substring(11, 16)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.textSecondaryLight,
+                        color: secondaryText,
                       ),
                     ),
                 ],
@@ -258,8 +273,8 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
             ),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primaryWarmDark,
-                foregroundColor: Colors.white,
+                backgroundColor: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
+                foregroundColor: isDark ? Colors.black : Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -269,10 +284,13 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
                       await widget.authCubit.syncNow();
                     },
               icon: widget.authCubit.isSyncing
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 14,
                       height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: isDark ? Colors.black : Colors.white,
+                      ),
                     )
                   : const Icon(Icons.sync_rounded, size: 16),
               label: Text(widget.authCubit.isSyncing ? 'Syncing' : 'Sync Now'),
@@ -284,30 +302,36 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
   }
 
   Widget _buildUnauthenticatedView(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryText = theme.colorScheme.onSurfaceVariant;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Connect your Google Account to back up and sync notes, folders, and attachments securely across devices.',
           style: TextStyle(
             fontSize: 13.5,
-            color: AppColors.textSecondaryLight,
+            color: secondaryText,
             height: 1.4,
           ),
         ),
         const SizedBox(height: 14),
         _buildFeatureRow(
+          context: context,
           icon: Icons.shield_outlined,
           title: 'Zero-knowledge E2E encryption',
         ),
         const SizedBox(height: 8),
         _buildFeatureRow(
+          context: context,
           icon: Icons.folder_special_outlined,
           title: 'Hidden Google Drive AppData storage',
         ),
         const SizedBox(height: 8),
         _buildFeatureRow(
+          context: context,
           icon: Icons.sync_rounded,
           title: 'Automatic differential sync (Last-Write-Wins)',
         ),
@@ -315,10 +339,19 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
     );
   }
 
-  Widget _buildFeatureRow({required IconData icon, required String title}) {
+  Widget _buildFeatureRow({
+    required BuildContext context,
+    required IconData icon,
+    required String title,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.primaryWarmDark),
+        Icon(
+          icon,
+          size: 16,
+          color: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -331,6 +364,9 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
   }
 
   List<Widget> _buildActions(BuildContext context, GoogleAuthState state) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     if (state is GoogleAuthLoading) {
       return [];
     }
@@ -345,9 +381,9 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
           onPressed: () async {
             await widget.authCubit.signOut();
           },
-          child: const Text(
+          child: Text(
             'Sign Out',
-            style: TextStyle(color: Colors.red),
+            style: TextStyle(color: theme.colorScheme.error),
           ),
         ),
       ];
@@ -360,8 +396,8 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
       ),
       FilledButton.icon(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primaryWarmDark,
-          foregroundColor: Colors.white,
+          backgroundColor: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
+          foregroundColor: isDark ? Colors.black : Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
         icon: const Icon(Icons.login_rounded, size: 18),

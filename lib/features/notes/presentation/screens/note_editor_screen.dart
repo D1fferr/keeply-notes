@@ -532,7 +532,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
       },
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: _buildAppBar(context, isDark),
+        appBar: _buildAppBar(context),
         body: Column(
           children: [
             Expanded(
@@ -556,16 +556,12 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         focusNode: _titleFocusNode,
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? AppColors.textPrimaryDark
-                              : AppColors.textPrimaryLight,
+                          color: theme.colorScheme.onSurface,
                         ),
                         decoration: InputDecoration(
                           hintText: 'Title',
                           hintStyle: TextStyle(
-                            color: isDark
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textHintLight,
+                            color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
                             fontWeight: FontWeight.w600,
                           ),
                           border: InputBorder.none,
@@ -622,7 +618,10 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     );
   }
 
-  AppBar _buildAppBar(BuildContext context, bool isDark) {
+  AppBar _buildAppBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final secondaryText = theme.colorScheme.onSurfaceVariant;
     final folderLabel = widget.folderName;
 
     return AppBar(
@@ -638,9 +637,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 Icon(
                   Icons.folder_outlined,
                   size: 16,
-                  color: isDark
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textSecondaryLight,
+                  color: secondaryText,
                 ),
                 const SizedBox(width: 6),
                 Flexible(
@@ -649,9 +646,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondaryLight,
+                      color: secondaryText,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -660,14 +655,11 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
             )
           : null,
       actions: [
-        // Attach image action
         IconButton(
           icon: const Icon(Icons.add_photo_alternate_outlined),
           tooltip: 'Attach Image',
           onPressed: _showImageSourcePicker,
         ),
-
-        // Reminder action button
         if (widget.setReminder != null)
           IconButton(
             icon: Icon(
@@ -680,31 +672,23 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                   ? AppColors.reminderActive
                   : (_currentReminder != null
                       ? Colors.orangeAccent
-                      : (isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondaryLight)),
+                      : secondaryText),
             ),
             tooltip: _currentReminder != null ? 'Edit reminder' : 'Set reminder',
             onPressed: _openReminderPicker,
           ),
-
-        // Pin toggle button
         IconButton(
           icon: Icon(
             _isPinned
                 ? Icons.push_pin_rounded
                 : Icons.push_pin_outlined,
             color: _isPinned
-                ? AppColors.primaryWarmDark
-                : (isDark
-                    ? AppColors.textSecondaryDark
-                    : AppColors.textSecondaryLight),
+                ? (isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark)
+                : secondaryText,
           ),
           onPressed: _togglePin,
           tooltip: _isPinned ? 'Unpin note' : 'Pin note',
         ),
-
-        // Save checkmark button
         if (_isSaving)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 14),
@@ -719,10 +703,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
             icon: Icon(
               Icons.check_rounded,
               color: _isDirty
-                  ? AppColors.primaryWarmDark
-                  : (isDark
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textHintLight),
+                  ? (isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark)
+                  : theme.disabledColor,
             ),
             onPressed: () async {
               final success = await _saveNote();
@@ -737,8 +719,6 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
             },
             tooltip: 'Save note',
           ),
-
-        // Context menu (for existing note)
         if (_currentNote != null)
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert_rounded),
