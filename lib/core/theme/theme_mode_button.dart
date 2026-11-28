@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../theme/theme_mode_cubit.dart';
+import 'theme_mode_cubit.dart';
 
 /// AppBar icon button that cycles through [ThemeMode] values.
 ///

@@ -9,7 +9,7 @@ import '../utils/logger.dart';
 LazyDatabase openEncryptedDatabase(String encryptionKey) {
   return LazyDatabase(() async {
     final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'keeply_notes.sqlite'));
+    final file = File(p.join(dbFolder.path, 'mindcue_notes.sqlite'));
 
     AppLogger.info('Opening SQLCipher encrypted database at: ${file.path}');
 

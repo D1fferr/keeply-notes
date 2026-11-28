@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../constants/app_constants.dart';
@@ -35,6 +36,7 @@ class NotificationService {
     importance: Importance.max,
     playSound: true,
     enableVibration: true,
+    enableLights: true,
   );
 
   static const AndroidNotificationChannel subReminderChannel =
@@ -42,22 +44,24 @@ class NotificationService {
     AppConstants.subReminderChannelId,
     AppConstants.subReminderChannelName,
     description: AppConstants.subReminderChannelDesc,
-    importance: Importance.high,
+    importance: Importance.max,
     playSound: true,
     enableVibration: true,
+    enableLights: true,
   );
 
   // ─── Initialization ───────────────────────────────────────────────────────
 
-  /// Initializes timezone database and configures platform-specific notification plugins.
+  /// Initializes timezone database, detects device timezone, and configures
+  /// platform-specific notification plugins and channels.
   Future<void> init() async {
     if (_isInitialized) return;
 
     try {
       AppLogger.info('Initializing NotificationService & Timezones...');
 
-      // 1. Initialize timezones
-      tz.initializeTimeZones();
+      // 1. Initialize timezones with device-specific timezone
+      await _initTimeZone();
 
       // 2. Platform initialization settings
       const androidSettings =
@@ -86,11 +90,23 @@ class NotificationService {
 
       AppLogger.debug('FlutterLocalNotifications initialized: $initialized');
 
-      // 4. Create Android Notification Channels natively
+      // 4. Create Android Notification Channels natively with highest importance
       final androidImplementation = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
 
       if (androidImplementation != null) {
+        // Delete legacy channels so Android uses fresh high-importance channels
+        try {
+          await androidImplementation
+              .deleteNotificationChannel('keeply_reminders_channel');
+          await androidImplementation
+              .deleteNotificationChannel('keeply_sub_reminders_channel');
+          await androidImplementation
+              .deleteNotificationChannel('keeply_reminders_channel_v2');
+          await androidImplementation
+              .deleteNotificationChannel('keeply_sub_reminders_channel_v2');
+        } catch (_) {}
+
         await androidImplementation
             .createNotificationChannel(primaryReminderChannel);
         await androidImplementation
@@ -103,6 +119,35 @@ class NotificationService {
     } catch (e, st) {
       AppLogger.error('Failed to initialize NotificationService', e, st);
       rethrow;
+    }
+  }
+
+  Future<void> _initTimeZone() async {
+    tz.initializeTimeZones();
+    try {
+      final tzInfo = await FlutterTimezone.getLocalTimezone();
+      final currentTimeZone = tzInfo.identifier;
+      if (tz.timeZoneDatabase.locations.containsKey(currentTimeZone)) {
+        tz.setLocalLocation(tz.getLocation(currentTimeZone));
+        AppLogger.info('NotificationService local timezone set to: $currentTimeZone');
+        return;
+      }
+    } catch (e) {
+      AppLogger.warning('FlutterTimezone.getLocalTimezone error: $e');
+    }
+
+    // Fallback: match by current device offset
+    try {
+      final offset = DateTime.now().timeZoneOffset;
+      for (final loc in tz.timeZoneDatabase.locations.values) {
+        if (loc.currentTimeZone.offset == offset.inMilliseconds) {
+          tz.setLocalLocation(loc);
+          AppLogger.info('Fallback timezone set by offset to: ${loc.name}');
+          return;
+        }
+      }
+    } catch (e) {
+      AppLogger.warning('Offset timezone fallback error: $e');
     }
   }
 
@@ -134,11 +179,16 @@ class NotificationService {
       if (androidImplementation != null) {
         final notificationGranted =
             await androidImplementation.requestNotificationsPermission();
-        final exactAlarmGranted =
-            await androidImplementation.requestExactAlarmsPermission();
 
+        final canExact =
+            await androidImplementation.canScheduleExactNotifications();
         AppLogger.info(
-            'Android notification permission: $notificationGranted, exact alarm permission: $exactAlarmGranted');
+            'Android notification permission: $notificationGranted, exact alarm permission: $canExact');
+
+        if (canExact == false) {
+          await androidImplementation.requestExactAlarmsPermission();
+        }
+
         return notificationGranted ?? true;
       }
 
@@ -152,13 +202,51 @@ class NotificationService {
   // ─── Timezone conversion helper ───────────────────────────────────────────
 
   /// Converts a standard [DateTime] to a timezone-aware [tz.TZDateTime]
-  /// in the local location.
+  /// using the device's local timezone. Clamps any time in the past to
+  /// 5 seconds in the future so native alarms never fail.
   tz.TZDateTime toZonedTime(DateTime dateTime) {
-    final location = tz.local;
-    return tz.TZDateTime.from(dateTime, location);
+    var local = dateTime.toLocal();
+    final now = DateTime.now();
+    if (local.isBefore(now.add(const Duration(seconds: 5)))) {
+      local = now.add(const Duration(seconds: 5));
+    }
+    return tz.TZDateTime(
+      tz.local,
+      local.year,
+      local.month,
+      local.day,
+      local.hour,
+      local.minute,
+      local.second,
+    );
   }
 
   // ─── Scheduling & Presentation ────────────────────────────────────────────
+
+  /// Builds [AndroidNotificationDetails] with maximum reliability settings.
+  AndroidNotificationDetails _buildAndroidDetails({
+    required AndroidNotificationChannel channel,
+    required int notificationId,
+  }) {
+    return AndroidNotificationDetails(
+      channel.id,
+      channel.name,
+      channelDescription: channel.description,
+      importance: Importance.max,
+      priority: Priority.max,
+      playSound: channel.playSound,
+      enableVibration: channel.enableVibration,
+      category: AndroidNotificationCategory.alarm,
+      visibility: NotificationVisibility.public,
+      // Each notification must be independent — do not group them.
+      // Grouping causes Android to suppress delivery after a few messages.
+      groupKey: 'mindcue_${notificationId}_group',
+      autoCancel: true,
+      ongoing: false,
+      // Ensure notification is shown on lock screen
+      ticker: 'Mindcue Notes reminder',
+    );
+  }
 
   /// Shows an immediate notification.
   Future<void> showImmediateNotification({
@@ -170,14 +258,9 @@ class NotificationService {
   }) async {
     final channel = isSubReminder ? subReminderChannel : primaryReminderChannel;
 
-    final androidDetails = AndroidNotificationDetails(
-      channel.id,
-      channel.name,
-      channelDescription: channel.description,
-      importance: channel.importance,
-      priority: Priority.high,
-      playSound: channel.playSound,
-      enableVibration: channel.enableVibration,
+    final androidDetails = _buildAndroidDetails(
+      channel: channel,
+      notificationId: id,
     );
 
     const darwinDetails = DarwinNotificationDetails(
@@ -200,7 +283,11 @@ class NotificationService {
     );
   }
 
-  /// Schedules a notification for a future trigger time using timezone-aware calculation.
+  /// Schedules a notification using [AndroidScheduleMode.alarmClock] for
+  /// maximum reliability — fires even in Doze mode and when screen is locked.
+  ///
+  /// Falls back to [exactAllowWhileIdle] → [inexactAllowWhileIdle] if the
+  /// device does not grant exact alarm permission.
   Future<void> scheduleZonedNotification({
     required int id,
     required String title,
@@ -212,14 +299,9 @@ class NotificationService {
   }) async {
     final channel = isSubReminder ? subReminderChannel : primaryReminderChannel;
 
-    final androidDetails = AndroidNotificationDetails(
-      channel.id,
-      channel.name,
-      channelDescription: channel.description,
-      importance: channel.importance,
-      priority: Priority.high,
-      playSound: channel.playSound,
-      enableVibration: channel.enableVibration,
+    final androidDetails = _buildAndroidDetails(
+      channel: channel,
+      notificationId: id,
     );
 
     const darwinDetails = DarwinNotificationDetails(
@@ -233,21 +315,70 @@ class NotificationService {
       iOS: darwinDetails,
     );
 
-    await _plugin.zonedSchedule(
-      id,
-      title,
-      body,
-      scheduledDate,
-      details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: matchDateTimeComponents,
-      payload: payload,
+    AppLogger.info(
+      'Scheduling notification id=$id at $scheduledDate '
+      '(tz: ${scheduledDate.location.name}) title="$title"',
     );
 
-    AppLogger.debug(
-        'Scheduled notification $id for $scheduledDate (payload: $payload)');
+    // 1. Best: alarmClock — shown in system clock, bypasses Doze completely.
+    //    Requires SCHEDULE_EXACT_ALARM (user-granted) or USE_EXACT_ALARM (auto on API 33+).
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        details,
+        androidScheduleMode: AndroidScheduleMode.alarmClock,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: matchDateTimeComponents,
+        payload: payload,
+      );
+      AppLogger.info('Scheduled notification $id via alarmClock for $scheduledDate');
+      return;
+    } catch (e) {
+      AppLogger.warning('alarmClock mode failed, trying exactAllowWhileIdle: $e');
+    }
+
+    // 2. Fallback: exactAllowWhileIdle — fires at exact time even in Doze/standby.
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: matchDateTimeComponents,
+        payload: payload,
+      );
+      AppLogger.info('Scheduled notification $id via exactAllowWhileIdle for $scheduledDate');
+      return;
+    } catch (e) {
+      AppLogger.warning('exactAllowWhileIdle failed, trying inexact: $e');
+    }
+
+    // 3. Last resort: inexact — OS can delay by minutes/hours.
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: matchDateTimeComponents,
+        payload: payload,
+      );
+      AppLogger.info('Scheduled notification $id via inexactAllowWhileIdle for $scheduledDate');
+    } catch (e, st) {
+      AppLogger.error('Failed to schedule notification $id via all modes', e, st);
+    }
   }
 
   /// Cancels a scheduled or active notification by [id].
