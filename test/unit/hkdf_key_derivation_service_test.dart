@@ -1,7 +1,7 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/constants/app_constants.dart';
-import 'package:keeply_notes/features/sync/domain/services/hkdf_key_derivation_service.dart';
+import 'package:mindcue_notes/core/constants/app_constants.dart';
+import 'package:mindcue_notes/features/sync/domain/services/hkdf_key_derivation_service.dart';
 
 void main() {
   group('HkdfSha256 & RFC 5869 Compliance Tests (Task 6.2)', () {

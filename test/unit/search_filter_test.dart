@@ -1,12 +1,12 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/features/notes/domain/note_entity.dart';
-import 'package:keeply_notes/features/notes/domain/repositories/note_repository.dart';
-import 'package:keeply_notes/features/notes/domain/usecases/note_crud_usecases.dart';
-import 'package:keeply_notes/features/notes/presentation/delegates/note_search_delegate.dart';
-import 'package:keeply_notes/features/notes/presentation/delegates/note_search_filter.dart';
-import 'package:keeply_notes/features/reminders/domain/reminder_entity.dart';
-import 'package:keeply_notes/features/reminders/domain/repositories/reminder_repository.dart';
-import 'package:keeply_notes/features/reminders/domain/usecases/reminder_usecases.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:mindcue_notes/features/notes/domain/note_entity.dart';
+import 'package:mindcue_notes/features/notes/domain/repositories/note_repository.dart';
+import 'package:mindcue_notes/features/notes/domain/usecases/note_crud_usecases.dart';
+import 'package:mindcue_notes/features/notes/presentation/delegates/note_search_delegate.dart';
+import 'package:mindcue_notes/features/notes/presentation/delegates/note_search_filter.dart';
+import 'package:mindcue_notes/features/reminders/domain/reminder_entity.dart';
+import 'package:mindcue_notes/features/reminders/domain/repositories/reminder_repository.dart';
+import 'package:mindcue_notes/features/reminders/domain/usecases/reminder_usecases.dart';
 
 class FakeNoteRepository implements NoteRepository {
   FakeNoteRepository(this.notes);

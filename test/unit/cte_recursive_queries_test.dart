@@ -1,6 +1,6 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/features/folders/domain/folder_entity.dart';
-import 'package:keeply_notes/features/notes/domain/note_entity.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:mindcue_notes/features/folders/domain/folder_entity.dart';
+import 'package:mindcue_notes/features/notes/domain/note_entity.dart';
 
 /// In-memory graph model that emulates the exact SQLite CTE recursive queries
 /// used by [FolderLocalDataSourceImpl.getNotesInSubtree] and [getSubtreeIds].

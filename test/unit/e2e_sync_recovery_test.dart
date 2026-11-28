@@ -1,10 +1,10 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/constants/app_constants.dart';
-import 'package:keeply_notes/features/folders/domain/folder_entity.dart';
-import 'package:keeply_notes/features/notes/domain/note_entity.dart';
-import 'package:keeply_notes/features/sync/domain/services/hkdf_key_derivation_service.dart';
-import 'package:keeply_notes/features/sync/domain/services/sync_encryption_service.dart';
+import 'package:mindcue_notes/core/constants/app_constants.dart';
+import 'package:mindcue_notes/features/folders/domain/folder_entity.dart';
+import 'package:mindcue_notes/features/notes/domain/note_entity.dart';
+import 'package:mindcue_notes/features/sync/domain/services/hkdf_key_derivation_service.dart';
+import 'package:mindcue_notes/features/sync/domain/services/sync_encryption_service.dart';
 
 void main() {
   group('E2E Offline Sync & Disaster Recovery Simulation', () {

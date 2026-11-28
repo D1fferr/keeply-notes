@@ -1,7 +1,7 @@
-import 'package:flutter/widgets.dart';
+﻿import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/services/biometric_auth_service.dart';
-import 'package:keeply_notes/core/services/session_manager.dart';
+import 'package:mindcue_notes/core/services/biometric_auth_service.dart';
+import 'package:mindcue_notes/core/services/session_manager.dart';
 
 class MockBiometricAuthService extends Fake implements BiometricAuthService {
   bool shouldSucceed = true;

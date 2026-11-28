@@ -1,9 +1,9 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/features/sync/domain/services/hkdf_key_derivation_service.dart';
-import 'package:keeply_notes/features/sync/domain/services/sync_encryption_service.dart';
+import 'package:mindcue_notes/features/sync/domain/services/hkdf_key_derivation_service.dart';
+import 'package:mindcue_notes/features/sync/domain/services/sync_encryption_service.dart';
 
 void main() {
   group('SyncEncryptionService (AES-256-GCM) Unit Tests (Task 6.2)', () {

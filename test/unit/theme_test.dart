@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/constants/app_colors.dart';
-import 'package:keeply_notes/core/theme/app_theme.dart';
-import 'package:keeply_notes/core/theme/theme_mode_cubit.dart';
+import 'package:mindcue_notes/core/constants/app_colors.dart';
+import 'package:mindcue_notes/core/theme/app_theme.dart';
+import 'package:mindcue_notes/core/theme/theme_mode_cubit.dart';
 
 void main() {
   group('AppColors', () {

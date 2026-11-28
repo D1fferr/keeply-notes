@@ -1,12 +1,12 @@
-import 'package:drift/native.dart';
+﻿import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/database/app_database.dart';
-import 'package:keeply_notes/core/services/biometric_auth_service.dart';
-import 'package:keeply_notes/core/services/session_manager.dart';
-import 'package:keeply_notes/features/folders/data/datasources/folder_local_data_source_impl.dart';
-import 'package:keeply_notes/features/notes/data/datasources/note_local_data_source_impl.dart';
-import 'package:keeply_notes/features/notes/data/repositories/note_repository_impl.dart';
-import 'package:keeply_notes/features/notes/domain/usecases/note_crud_usecases.dart';
+import 'package:mindcue_notes/core/database/app_database.dart';
+import 'package:mindcue_notes/core/services/biometric_auth_service.dart';
+import 'package:mindcue_notes/core/services/session_manager.dart';
+import 'package:mindcue_notes/features/folders/data/datasources/folder_local_data_source_impl.dart';
+import 'package:mindcue_notes/features/notes/data/datasources/note_local_data_source_impl.dart';
+import 'package:mindcue_notes/features/notes/data/repositories/note_repository_impl.dart';
+import 'package:mindcue_notes/features/notes/domain/usecases/note_crud_usecases.dart';
 
 class _FakeBiometricAuthService implements BiometricAuthService {
   bool shouldSucceed = true;

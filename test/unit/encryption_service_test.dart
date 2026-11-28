@@ -1,8 +1,8 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/services/encryption_service.dart';
+import 'package:mindcue_notes/core/services/encryption_service.dart';
 
 void main() {
   group('EncryptionService Unit Tests (AES-256-CTR Stream Encryption)', () {
@@ -13,7 +13,7 @@ void main() {
     final testKeyBase64 = base64UrlEncode(testKeyBytes);
 
     test('encryptBytes produces IV + ciphertext of correct length', () {
-      final plainText = 'Keeply Notes Secret Image Payload';
+      final plainText = 'Mindcue Notes Secret Image Payload';
       final plainBytes = Uint8List.fromList(utf8.encode(plainText));
 
       final encrypted = encryptionService.encryptBytes(plainBytes, testKeyBase64);
@@ -57,7 +57,7 @@ void main() {
     });
 
     test('encryptFile and decryptFile work with local files on disk', () async {
-      final tempDir = await Directory.systemTemp.createTemp('keeply_enc_test_');
+      final tempDir = await Directory.systemTemp.createTemp('mindcue_enc_test_');
 
       try {
         final sourceFile = File('${tempDir.path}/sample_image.png');

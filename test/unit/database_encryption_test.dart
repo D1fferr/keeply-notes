@@ -1,6 +1,6 @@
-import 'package:drift/native.dart';
+﻿import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/database/app_database.dart';
+import 'package:mindcue_notes/core/database/app_database.dart';
 
 void main() {
   group('Encrypted Database & Drift Tables Unit Tests', () {

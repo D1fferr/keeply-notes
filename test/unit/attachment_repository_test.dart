@@ -1,13 +1,13 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/database/app_database.dart';
-import 'package:keeply_notes/core/services/encryption_service.dart';
-import 'package:keeply_notes/core/services/secure_storage_service.dart';
-import 'package:keeply_notes/features/notes/data/datasources/attachment_local_data_source_impl.dart';
-import 'package:keeply_notes/features/notes/data/repositories/attachment_repository_impl.dart';
+import 'package:mindcue_notes/core/database/app_database.dart';
+import 'package:mindcue_notes/core/services/encryption_service.dart';
+import 'package:mindcue_notes/core/services/secure_storage_service.dart';
+import 'package:mindcue_notes/features/notes/data/datasources/attachment_local_data_source_impl.dart';
+import 'package:mindcue_notes/features/notes/data/repositories/attachment_repository_impl.dart';
 
 class FakeSecureStorageService extends SecureStorageService {
   final Map<String, String> _store = {};
@@ -31,7 +31,7 @@ void main() {
 
     setUp(() async {
       db = AppDatabase(NativeDatabase.memory());
-      tempDir = await Directory.systemTemp.createTemp('keeply_att_test_');
+      tempDir = await Directory.systemTemp.createTemp('mindcue_att_test_');
       dataSource = AttachmentLocalDataSourceImpl(db);
       fakeSecureStorage = FakeSecureStorageService();
 

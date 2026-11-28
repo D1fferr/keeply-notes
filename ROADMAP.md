@@ -1,6 +1,6 @@
-# Keeply Notes — Step-by-Step Implementation Roadmap
+# Mindcue Notes — Step-by-Step Implementation Roadmap
 
-This document breaks down the development of **Keeply Notes** into modular, atomic, and cohesive tasks. Each task represents a self-contained unit of work designed to leave the codebase in a clean, compilable, and testable state.
+This document breaks down the development of **Mindcue Notes** into modular, atomic, and cohesive tasks. Each task represents a self-contained unit of work designed to leave the codebase in a clean, compilable, and testable state.
 
 ---
 

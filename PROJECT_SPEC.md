@@ -1,7 +1,7 @@
-# Keeply Notes — Technical Specification & Development Architecture
+# Mindcue Notes — Technical Specification & Development Architecture
 
 ## 📱 1. Project Overview
-**Keeply Notes** is a fully autonomous (Offline-First) mobile application for Android and iOS designed for note-taking, organizing notes into multi-level hierarchical folders, setting flexible reminders, and performing end-to-end encrypted synchronization via Google Drive.
+**Mindcue Notes** is a fully autonomous (Offline-First) mobile application for Android and iOS designed for note-taking, organizing notes into multi-level hierarchical folders, setting flexible reminders, and performing end-to-end encrypted synchronization via Google Drive.
 
 ---
 
