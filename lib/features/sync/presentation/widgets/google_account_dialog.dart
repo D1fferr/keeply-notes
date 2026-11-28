@@ -214,23 +214,50 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Icon(Icons.lock_rounded,
-                color: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
-                size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'End-to-End Encryption key active (HKDF-SHA256)',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: secondaryText,
-                  fontWeight: FontWeight.w500,
-                ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _showHowItWorksDialog(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        '?',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'How does this work?',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 16),
         const Divider(),
@@ -333,7 +360,7 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
         _buildFeatureRow(
           context: context,
           icon: Icons.sync_rounded,
-          title: 'Automatic differential sync (Last-Write-Wins)',
+          title: 'Keeps your most recent changes across all devices',
         ),
       ],
     );
@@ -357,6 +384,106 @@ class _GoogleAccountDialogState extends State<GoogleAccountDialog> {
           child: Text(
             title,
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showHowItWorksDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: theme.colorScheme.surface,
+        title: Row(
+          children: [
+            Icon(
+              Icons.lock_outline_rounded,
+              color: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'How does sync work?',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildInfoRow(
+              context: ctx,
+              icon: Icons.lock_rounded,
+              text:
+                  'Your notes, folders, and attachments are encrypted on your device before being sent anywhere. Only you can read them.',
+            ),
+            const SizedBox(height: 12),
+            _buildInfoRow(
+              context: ctx,
+              icon: Icons.folder_special_outlined,
+              text:
+                  'The data is stored in a hidden area of your personal Google Drive (AppData folder) that is invisible to other apps and people.',
+            ),
+            const SizedBox(height: 12),
+            _buildInfoRow(
+              context: ctx,
+              icon: Icons.person_off_outlined,
+              text:
+                  'Even the app developer cannot access your data. It is never stored on any external server — it goes directly to your Google Drive and nowhere else.',
+            ),
+            const SizedBox(height: 12),
+            _buildInfoRow(
+              context: ctx,
+              icon: Icons.devices_rounded,
+              text:
+                  'Sync keeps your notes consistent across all your devices automatically whenever you tap "Sync Now".',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow({
+    required BuildContext context,
+    required IconData icon,
+    required String text,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(
+            icon,
+            size: 16,
+            color: isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],

@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../notes/domain/repositories/attachment_repository.dart';
 import '../../domain/entities/sync_result_entity.dart';
 import '../../domain/repositories/google_auth_repository.dart';
 import '../../domain/services/hkdf_key_derivation_service.dart';
@@ -26,11 +27,15 @@ class DriveSyncService {
   DriveSyncService({
     required AppDatabase db,
     required GoogleAuthRepository authRepository,
+    AttachmentRepository? attachmentRepository,
+    Future<void> Function()? onRemindersUpdated,
     SyncKeyDerivationEngine? keyEngine,
     SyncEncryptionService? encryptionService,
     Future<Directory> Function()? getDocumentsDirectory,
   })  : _db = db,
         _authRepository = authRepository,
+        _attachmentRepository = attachmentRepository,
+        _onRemindersUpdated = onRemindersUpdated,
         _keyEngine = keyEngine ?? const SyncKeyDerivationEngine(),
         _encryptionService = encryptionService ?? const SyncEncryptionService(),
         _getDocumentsDirectory =
@@ -38,6 +43,8 @@ class DriveSyncService {
 
   final AppDatabase _db;
   final GoogleAuthRepository _authRepository;
+  final AttachmentRepository? _attachmentRepository;
+  final Future<void> Function()? _onRemindersUpdated;
   final SyncKeyDerivationEngine _keyEngine;
   final SyncEncryptionService _encryptionService;
   final Future<Directory> Function() _getDocumentsDirectory;
@@ -148,6 +155,16 @@ class DriveSyncService {
       attachmentsUploaded = attachmentMetrics.uploaded;
       attachmentsDownloaded = attachmentMetrics.downloaded;
 
+      // ── Step 5: Reschedule Reminders if Notes were Downloaded ───────────
+      if (notesDownloaded > 0 && _onRemindersUpdated != null) {
+        try {
+          AppLogger.info('DriveSyncService: triggering reminder rescheduling after sync');
+          await _onRemindersUpdated!();
+        } catch (e, st) {
+          AppLogger.error('DriveSyncService: failed to reschedule reminders after sync', e, st);
+        }
+      }
+
       final result = DriveSyncResult(
         success: true,
         foldersUploaded: foldersUploaded,
@@ -231,11 +248,41 @@ class DriveSyncService {
       }
     }
 
-    // 2. Process remote folders not present locally -> download
+    // 2. Process remote folders not present locally -> download in hierarchical order
+    final foldersToInsert = <Map<String, dynamic>>[];
     for (final entry in remoteFolders.entries) {
       if (!localFoldersMap.containsKey(entry.key)) {
-        final success = await _downloadFolder(driveApi, entry.value, key);
-        if (success) downloaded++;
+        final jsonMap = await _downloadAndDecryptFolder(driveApi, entry.value, key);
+        if (jsonMap != null) {
+          foldersToInsert.add(jsonMap);
+        }
+      }
+    }
+
+    final insertedFolderIds = localFoldersMap.keys.toSet();
+    while (foldersToInsert.isNotEmpty) {
+      int progress = 0;
+      for (int i = 0; i < foldersToInsert.length; i++) {
+        final f = foldersToInsert[i];
+        final parentId = f['parent_id'] as String?;
+        if (parentId == null || insertedFolderIds.contains(parentId)) {
+          await _insertFolderCompanion(f);
+          insertedFolderIds.add(f['id'] as String);
+          foldersToInsert.removeAt(i);
+          i--;
+          progress++;
+          downloaded++;
+        }
+      }
+      if (progress == 0) {
+        // Break any circular or orphaned parent reference
+        for (final f in foldersToInsert) {
+          f['parent_id'] = null;
+          await _insertFolderCompanion(f);
+          insertedFolderIds.add(f['id'] as String);
+          downloaded++;
+        }
+        break;
       }
     }
 
@@ -289,7 +336,7 @@ class DriveSyncService {
     }
   }
 
-  Future<bool> _downloadFolder(
+  Future<Map<String, dynamic>?> _downloadAndDecryptFolder(
     drive.DriveApi driveApi,
     drive.File remoteFile,
     Uint8List key,
@@ -302,25 +349,39 @@ class DriveSyncService {
       ) as drive.Media;
 
       final bytes = await _readMediaStream(media);
-      final jsonMap = _encryptionService.decryptJson(encryptedPayload: bytes, key: key);
-
-      final companion = FoldersCompanion(
-        id: Value(jsonMap['id'] as String),
-        parentId: Value(jsonMap['parent_id'] as String?),
-        name: Value(jsonMap['name'] as String? ?? 'Untitled Folder'),
-        isProtected: Value(jsonMap['is_protected'] as bool? ?? false),
-        createdAt: Value(DateTime.parse(jsonMap['created_at'] as String).toUtc()),
-        updatedAt: Value(DateTime.parse(jsonMap['updated_at'] as String).toUtc()),
-        isDeleted: Value(jsonMap['is_deleted'] as bool? ?? false),
-      );
-
-      await _db.into(_db.folders).insertOnConflictUpdate(companion);
-      AppLogger.debug('DriveSyncService: downloaded and upserted folder ${jsonMap['id']}');
-      return true;
+      return _encryptionService.decryptJson(encryptedPayload: bytes, key: key);
     } catch (e, st) {
       AppLogger.error('DriveSyncService: failed to download/decrypt folder ${remoteFile.name}', e, st);
-      return false;
+      return null;
     }
+  }
+
+  Future<void> _insertFolderCompanion(Map<String, dynamic> jsonMap) async {
+    final companion = FoldersCompanion(
+      id: Value(jsonMap['id'] as String),
+      parentId: Value(jsonMap['parent_id'] as String?),
+      name: Value(jsonMap['name'] as String? ?? 'Untitled Folder'),
+      isProtected: Value(jsonMap['is_protected'] as bool? ?? false),
+      createdAt: Value(DateTime.parse(jsonMap['created_at'] as String).toUtc()),
+      updatedAt: Value(DateTime.parse(jsonMap['updated_at'] as String).toUtc()),
+      isDeleted: Value(jsonMap['is_deleted'] as bool? ?? false),
+    );
+
+    await _db.into(_db.folders).insertOnConflictUpdate(companion);
+    AppLogger.debug('DriveSyncService: downloaded and upserted folder ${jsonMap['id']}');
+  }
+
+  Future<bool> _downloadFolder(
+    drive.DriveApi driveApi,
+    drive.File remoteFile,
+    Uint8List key,
+  ) async {
+    final jsonMap = await _downloadAndDecryptFolder(driveApi, remoteFile, key);
+    if (jsonMap != null) {
+      await _insertFolderCompanion(jsonMap);
+      return true;
+    }
+    return false;
   }
 
   // ─── Note Synchronization ──────────────────────────────────────────────────
@@ -395,6 +456,7 @@ class DriveSyncService {
       'title': note.title,
       'content_json': note.contentJson,
       'is_pinned': note.isPinned,
+      'is_protected': note.isProtected,
       'created_at': note.createdAt.toUtc().toIso8601String(),
       'updated_at': note.updatedAt.toUtc().toIso8601String(),
       'is_deleted': note.isDeleted,
@@ -463,12 +525,22 @@ class DriveSyncService {
       final jsonMap = _encryptionService.decryptJson(encryptedPayload: bytes, key: key);
 
       final noteId = jsonMap['id'] as String;
+      String? folderId = jsonMap['folder_id'] as String?;
+      if (folderId != null) {
+        final folderExists = await (_db.select(_db.folders)..where((f) => f.id.equals(folderId!))).getSingleOrNull();
+        if (folderExists == null) {
+          AppLogger.warn('DriveSyncService: note $noteId references non-existent folder $folderId, resetting to null');
+          folderId = null;
+        }
+      }
+
       final companion = NotesCompanion(
         id: Value(noteId),
-        folderId: Value(jsonMap['folder_id'] as String?),
+        folderId: Value(folderId),
         title: Value(jsonMap['title'] as String? ?? ''),
         contentJson: Value(jsonMap['content_json'] as String? ?? '[]'),
         isPinned: Value(jsonMap['is_pinned'] as bool? ?? false),
+        isProtected: Value(jsonMap['is_protected'] as bool? ?? false),
         createdAt: Value(DateTime.parse(jsonMap['created_at'] as String).toUtc()),
         updatedAt: Value(DateTime.parse(jsonMap['updated_at'] as String).toUtc()),
         isDeleted: Value(jsonMap['is_deleted'] as bool? ?? false),
@@ -532,9 +604,22 @@ class DriveSyncService {
     // 1. Upload local attachments not present on remote
     for (final local in localAttachments) {
       if (!remoteAttachments.containsKey(local.id)) {
-        final file = File(local.localPath);
-        if (await file.exists()) {
-          final bytes = await file.readAsBytes();
+        try {
+          Uint8List rawBytes;
+          if (_attachmentRepository != null) {
+            rawBytes = await _attachmentRepository!.getDecryptedAttachmentBytes(local.localPath);
+          } else {
+            final file = File(local.localPath);
+            if (!await file.exists()) continue;
+            rawBytes = await file.readAsBytes();
+          }
+
+          // Encrypt raw attachment bytes with cloud sync key (AES-256-GCM)
+          final cloudEncryptedBytes = _encryptionService.encryptPayload(
+            plainBytes: rawBytes,
+            key: key,
+          );
+
           final fileName = 'attachment_${local.id}.enc';
           final appProperties = {
             'entityType': 'attachment',
@@ -544,8 +629,8 @@ class DriveSyncService {
           };
 
           final media = drive.Media(
-            Stream.value(bytes),
-            bytes.length,
+            Stream.value(cloudEncryptedBytes),
+            cloudEncryptedBytes.length,
             contentType: 'application/octet-stream',
           );
 
@@ -557,6 +642,8 @@ class DriveSyncService {
           await driveApi.files.create(newFile, uploadMedia: media);
           uploaded++;
           AppLogger.debug('DriveSyncService: uploaded media attachment ${local.id}');
+        } catch (e, st) {
+          AppLogger.error('DriveSyncService: failed to upload attachment ${local.id}', e, st);
         }
       }
     }
@@ -576,21 +663,42 @@ class DriveSyncService {
             downloadOptions: drive.DownloadOptions.fullMedia,
           ) as drive.Media;
 
-          final bytes = await _readMediaStream(media);
-          final localFilePath = p.join(attachmentsDir.path, '$attachmentId.enc');
-          final localFile = File(localFilePath);
-          await localFile.writeAsBytes(bytes, flush: true);
+          final downloadedBytes = await _readMediaStream(media);
+          Uint8List rawBytes;
+          try {
+            // Decrypt with cloud sync key
+            rawBytes = _encryptionService.decryptPayload(
+              encryptedPayload: downloadedBytes,
+              key: key,
+            );
+          } catch (e) {
+            // Fallback for legacy uploads that were stored in raw bytes
+            rawBytes = downloadedBytes;
+          }
 
-          final companion = AttachmentsCompanion(
-            id: Value(attachmentId),
-            noteId: Value(noteId),
-            localPath: Value(localFilePath),
-            fileSize: Value(bytes.length),
-          );
+          if (_attachmentRepository != null) {
+            // Save locally using device's secure attachment key
+            await _attachmentRepository!.saveAttachment(
+              id: attachmentId,
+              noteId: noteId,
+              rawBytes: rawBytes,
+            );
+          } else {
+            final localFilePath = p.join(attachmentsDir.path, '$attachmentId.enc');
+            final localFile = File(localFilePath);
+            await localFile.writeAsBytes(rawBytes, flush: true);
 
-          await _db.into(_db.attachments).insertOnConflictUpdate(companion);
+            final companion = AttachmentsCompanion(
+              id: Value(attachmentId),
+              noteId: Value(noteId),
+              localPath: Value(localFilePath),
+              fileSize: Value(rawBytes.length),
+            );
+            await _db.into(_db.attachments).insertOnConflictUpdate(companion);
+          }
+
           downloaded++;
-          AppLogger.debug('DriveSyncService: downloaded media attachment $attachmentId');
+          AppLogger.debug('DriveSyncService: downloaded and saved media attachment $attachmentId');
         } catch (e, st) {
           AppLogger.error('DriveSyncService: failed to download attachment $attachmentId', e, st);
         }
