@@ -35,6 +35,7 @@ abstract interface class NoteRepository {
     required String title,
     required String contentJson,
     bool isPinned = false,
+    bool isProtected = false,
   });
 
   /// Updates the note identified by [id].
@@ -44,10 +45,14 @@ abstract interface class NoteRepository {
     required String title,
     required String contentJson,
     bool? isPinned,
+    bool? isProtected,
   });
 
   /// Toggles the pinned status of a note.
   Future<NoteEntity> togglePin(String id);
+
+  /// Sets or clears the protected status of a note.
+  Future<NoteEntity> setNoteProtection(String id, {required bool isProtected});
 
   /// Moves a note to a different folder (or to root level when [newFolderId] is null).
   Future<NoteEntity> moveNote(String id, String? newFolderId);

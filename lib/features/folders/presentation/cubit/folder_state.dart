@@ -22,7 +22,9 @@ class BreadcrumbItem {
 // ─── States ──────────────────────────────────────────────────────────────────
 
 @immutable
-sealed class FolderState {}
+sealed class FolderState {
+  const FolderState();
+}
 
 /// Initial state before any data has loaded.
 final class FolderInitial extends FolderState {}

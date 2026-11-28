@@ -39,6 +39,7 @@ class NoteRepositoryImpl implements NoteRepository {
     required String title,
     required String contentJson,
     bool isPinned = false,
+    bool isProtected = false,
   }) {
     final now = DateTime.now().toUtc();
     return _dataSource.insertNote(
@@ -47,6 +48,7 @@ class NoteRepositoryImpl implements NoteRepository {
       title: title.trim(),
       contentJson: contentJson,
       isPinned: isPinned,
+      isProtected: isProtected,
       createdAt: now,
       updatedAt: now,
     );
@@ -59,6 +61,7 @@ class NoteRepositoryImpl implements NoteRepository {
     required String title,
     required String contentJson,
     bool? isPinned,
+    bool? isProtected,
   }) {
     final now = DateTime.now().toUtc();
     return _dataSource.updateNote(
@@ -67,6 +70,7 @@ class NoteRepositoryImpl implements NoteRepository {
       title: title.trim(),
       contentJson: contentJson,
       isPinned: isPinned,
+      isProtected: isProtected,
       updatedAt: now,
     );
   }
@@ -75,6 +79,12 @@ class NoteRepositoryImpl implements NoteRepository {
   Future<NoteEntity> togglePin(String id) {
     final now = DateTime.now().toUtc();
     return _dataSource.togglePin(id, now);
+  }
+
+  @override
+  Future<NoteEntity> setNoteProtection(String id, {required bool isProtected}) {
+    final now = DateTime.now().toUtc();
+    return _dataSource.updateNoteProtection(id, isProtected, now);
   }
 
   @override

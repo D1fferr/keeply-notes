@@ -56,12 +56,14 @@ class CreateNoteUseCase {
     required String title,
     required String contentJson,
     bool isPinned = false,
+    bool isProtected = false,
   }) =>
       _repository.createNote(
         folderId: folderId,
         title: title,
         contentJson: contentJson,
         isPinned: isPinned,
+        isProtected: isProtected,
       );
 }
 
@@ -77,6 +79,7 @@ class UpdateNoteUseCase {
     required String title,
     required String contentJson,
     bool? isPinned,
+    bool? isProtected,
   }) =>
       _repository.updateNote(
         id: id,
@@ -84,7 +87,18 @@ class UpdateNoteUseCase {
         title: title,
         contentJson: contentJson,
         isPinned: isPinned,
+        isProtected: isProtected,
       );
+}
+
+/// Sets or clears the protected status of a note.
+class SetNoteProtectionUseCase {
+  const SetNoteProtectionUseCase(this._repository);
+
+  final NoteRepository _repository;
+
+  Future<NoteEntity> call(String id, {required bool isProtected}) =>
+      _repository.setNoteProtection(id, isProtected: isProtected);
 }
 
 /// Toggles the pinned status of a note.

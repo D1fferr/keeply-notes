@@ -44,14 +44,15 @@ abstract final class SubReminderCalculator {
   }
 
   /// Determines whether the [triggerDateTime] is strictly in the future
-  /// relative to [referenceTime] (defaults to [DateTime.now]).
+  /// relative to [referenceTime].
   static bool isFutureTrigger({
     required DateTime? triggerDateTime,
     DateTime? referenceTime,
   }) {
     if (triggerDateTime == null) return false;
     final now = referenceTime ?? DateTime.now();
-    return triggerDateTime.isAfter(now);
+    // Require at least 5 seconds in the future to avoid duplicate firing
+    return triggerDateTime.isAfter(now.add(const Duration(seconds: 5)));
   }
 
   /// Returns a clean, human-readable label for a sub-reminder.

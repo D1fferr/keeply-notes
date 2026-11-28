@@ -23,6 +23,10 @@ abstract final class RecurrenceCalculator {
 
     switch (repeatType) {
       case RepeatType.none:
+        // If scheduled for the current minute (elapsed by <= 60s), fire in 5s
+        if (reference.difference(startDateTime).inSeconds <= 60) {
+          return reference.add(const Duration(seconds: 5));
+        }
         // One-time reminder whose time has already elapsed
         return null;
 

@@ -22,6 +22,7 @@ abstract interface class ReminderRepository {
     int? customDaysInterval,
     bool isEnabled = true,
     String? noteTitle,
+    String? noteBody,
   });
 
   /// Enables or disables a reminder, scheduling or cancelling the native alarm.
@@ -64,6 +65,7 @@ abstract interface class ReminderRepository {
     required String reminderId,
     required List<SubReminderEntity> subReminders,
     String? noteTitle,
+    String? noteBody,
   });
 
   /// Cancels native notification and deletes a specific sub-reminder by [id].

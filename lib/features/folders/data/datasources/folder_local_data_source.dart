@@ -1,5 +1,5 @@
-import '../../domain/folder_entity.dart';
-import '../../../../notes/domain/note_entity.dart';
+﻿import '../../domain/folder_entity.dart';
+import 'package:mindcue_notes/features/notes/domain/note_entity.dart';
 
 /// Contract for low-level folder database operations.
 ///

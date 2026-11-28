@@ -65,6 +65,13 @@ class ReminderEntity {
     this.isEnabled = true,
   });
 
+  /// Returns `true` if this reminder has passed and will NOT fire again.
+  ///
+  /// For one-time reminders ([RepeatType.none]): passes when [startDateTime] is in the past.
+  /// For repeating reminders: never considered "passed" because they always have a future trigger.
+  bool get isPassed =>
+      repeatType == RepeatType.none && startDateTime.isBefore(DateTime.now());
+
   ReminderEntity copyWith({
     String? id,
     String? noteId,

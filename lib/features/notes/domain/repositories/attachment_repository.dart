@@ -8,6 +8,7 @@ abstract interface class AttachmentRepository {
   Future<AttachmentEntity> saveAttachment({
     required String noteId,
     required Uint8List rawBytes,
+    String? id,
     String fileExtension = 'jpg',
   });
 

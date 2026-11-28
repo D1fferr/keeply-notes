@@ -47,9 +47,10 @@ class AttachmentRepositoryImpl implements AttachmentRepository {
   Future<AttachmentEntity> saveAttachment({
     required String noteId,
     required Uint8List rawBytes,
+    String? id,
     String fileExtension = 'jpg',
   }) async {
-    final attachmentId = _uuid.v4();
+    final attachmentId = id ?? _uuid.v4();
     final key = await _secureStorageService.getOrCreateAttachmentKey();
 
     // Encrypt raw media bytes using AES-256 stream encryption

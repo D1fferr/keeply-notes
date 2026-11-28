@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/biometric_auth_service.dart';
 import '../../../../core/services/session_manager.dart';
+import '../../../../core/utils/logger.dart';
 import '../../../../core/theme/theme_mode_button.dart';
 import '../../../../core/theme/theme_mode_cubit.dart';
 import '../../../notes/domain/note_entity.dart';
@@ -12,6 +14,7 @@ import '../../../notes/presentation/cubit/notes_state.dart';
 import '../../../notes/presentation/delegates/note_search_delegate.dart';
 import '../../../notes/presentation/screens/note_editor_screen.dart';
 import '../../../notes/presentation/widgets/note_card.dart';
+import '../../../notes/presentation/widgets/move_note_dialog.dart';
 import '../../../reminders/domain/usecases/reminder_usecases.dart';
 import '../../domain/folder_entity.dart';
 import '../cubit/folder_cubit.dart';
@@ -42,6 +45,7 @@ class FoldersScreen extends StatefulWidget {
     required this.saveAttachmentUseCase,
     required this.getDecryptedAttachmentBytesUseCase,
     required this.watchNoteAttachmentsUseCase,
+    required this.deleteAttachmentUseCase,
     this.watchReminderForNoteUseCase,
     this.setReminderUseCase,
     this.deleteReminderUseCase,
@@ -202,6 +206,86 @@ class _FoldersScreenState extends State<FoldersScreen> {
     }
   }
 
+  Future<void> _openNoteWithProtectionCheck(NoteEntity note) async {
+    if (note.isProtected) {
+      final session = widget.sessionManager;
+      if (session != null && !session.isUnlocked) {
+        final success = await session.authenticateAndUnlock(
+          localizedReason:
+              'Authenticate to access "${note.title.isEmpty ? 'Untitled Note' : note.title}"',
+        );
+        if (!success) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content:
+                    Text('Authentication required to access protected note'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+          }
+          return;
+        }
+      }
+    }
+    _openNoteEditor(note: note);
+  }
+
+  Future<void> _handleToggleNoteProtection(NoteEntity note) async {
+    final willLock = !note.isProtected;
+    final session = widget.sessionManager;
+    if (session != null && !session.isUnlocked) {
+      final success = await session.authenticateAndUnlock(
+        localizedReason: willLock
+            ? 'Authenticate to protect this note'
+            : 'Authenticate to remove protection from this note',
+      );
+      if (!success) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Authentication failed'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+        return;
+      }
+    }
+    await _notesCubit.setProtection(note.id, isProtected: willLock);
+
+    // If this note has an active reminder, reschedule it to update notification protection status
+    if (widget.setReminderUseCase != null && widget.getAllActiveRemindersUseCase != null) {
+      try {
+        final activeReminders = await widget.getAllActiveRemindersUseCase!();
+        final match = activeReminders.where((r) => r.noteId == note.id).firstOrNull;
+        if (match != null && match.isEnabled) {
+          await widget.setReminderUseCase!(
+            noteId: note.id,
+            startDateTime: match.startDateTime,
+            repeatType: match.repeatType,
+            customDaysInterval: match.customDaysInterval,
+            isEnabled: true,
+            noteTitle: note.title,
+            noteBody: willLock ? 'Protected note' : null,
+          );
+        }
+      } catch (e) {
+        AppLogger.warning('Could not refresh reminder after protection toggle: $e');
+      }
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content:
+              Text(willLock ? 'Note locked' : 'Note protection removed'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   // ─── Note Editor Navigation ───────────────────────────────────────────────
 
   void _openNoteEditor({NoteEntity? note}) {
@@ -231,6 +315,7 @@ class _FoldersScreenState extends State<FoldersScreen> {
           deleteReminder: widget.deleteReminderUseCase,
           getSubReminders: widget.getSubRemindersUseCase,
           setSubReminders: widget.setSubRemindersUseCase,
+          sessionManager: widget.sessionManager,
         ),
       ),
     );
@@ -266,7 +351,7 @@ class _FoldersScreenState extends State<FoldersScreen> {
               onPressed: () => _folderCubit.navigateBack(),
               tooltip: 'Back',
             ),
-      title: const Text('Keeply Notes'),
+      title: const Text(AppConstants.appName),
       actions: [
         if (widget.googleAuthCubit != null)
           SyncAccountAppBarButton(authCubit: widget.googleAuthCubit!),
@@ -417,10 +502,18 @@ class _FoldersScreenState extends State<FoldersScreen> {
                 return NoteCard(
                   key: ValueKey(note.id),
                   note: note,
+                  isSessionUnlocked: widget.sessionManager?.isUnlocked ?? false,
                   reminderStream:
                       widget.watchReminderForNoteUseCase?.call(note.id),
-                  onTap: () => _openNoteEditor(note: note),
+                  onTap: () => _openNoteWithProtectionCheck(note),
                   onTogglePin: () => _notesCubit.togglePin(note.id),
+                  onMove: () => showMoveNoteDialog(
+                    context: context,
+                    note: note,
+                    folderCubit: _folderCubit,
+                    notesCubit: _notesCubit,
+                  ),
+                  onToggleProtection: () => _handleToggleNoteProtection(note),
                   onDelete: () => _notesCubit.deleteNote(note.id),
                 );
               },

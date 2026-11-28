@@ -1,3 +1,4 @@
+import '../../../notes/domain/note_entity.dart';
 import '../../domain/reminder_entity.dart';
 
 /// Contract for low-level database operations on reminders.
@@ -9,6 +10,9 @@ abstract interface class ReminderLocalDataSource {
   Future<List<ReminderEntity>> getAllActiveReminders();
 
   Stream<ReminderEntity?> watchReminderByNoteId(String noteId);
+
+  /// Retrieves the associated note entity (e.g. to inspect title and protection status).
+  Future<NoteEntity?> getNoteByNoteId(String noteId);
 
   Future<ReminderEntity> upsertReminder({
     required String id,

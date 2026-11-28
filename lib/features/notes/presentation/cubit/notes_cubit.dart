@@ -15,11 +15,13 @@ class NotesCubit extends ChangeNotifier {
     required TogglePinNoteUseCase togglePinNote,
     required DeleteNoteUseCase deleteNote,
     required MoveNoteUseCase moveNote,
+    SetNoteProtectionUseCase? setNoteProtection,
     String? initialFolderId,
   })  : _watchNotesInFolder = watchNotesInFolder,
         _togglePinNote = togglePinNote,
         _deleteNote = deleteNote,
-        _moveNote = moveNote {
+        _moveNote = moveNote,
+        _setNoteProtection = setNoteProtection {
     loadNotesForFolder(initialFolderId);
   }
 
@@ -27,6 +29,7 @@ class NotesCubit extends ChangeNotifier {
   final TogglePinNoteUseCase _togglePinNote;
   final DeleteNoteUseCase _deleteNote;
   final MoveNoteUseCase _moveNote;
+  final SetNoteProtectionUseCase? _setNoteProtection;
 
   NotesState _state = NotesInitial();
   NotesState get state => _state;
@@ -79,6 +82,18 @@ class NotesCubit extends ChangeNotifier {
     } catch (e, st) {
       AppLogger.error('NotesCubit.moveNote failed', e, st);
       _setState(NotesError('Failed to move note: ${e.toString()}'));
+    }
+  }
+
+  /// Sets or removes protection from [noteId].
+  Future<void> setProtection(String noteId, {required bool isProtected}) async {
+    try {
+      if (_setNoteProtection != null) {
+        await _setNoteProtection!(noteId, isProtected: isProtected);
+      }
+    } catch (e, st) {
+      AppLogger.error('NotesCubit.setProtection failed', e, st);
+      _setState(NotesError('Failed to update note protection: ${e.toString()}'));
     }
   }
 
