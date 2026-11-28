@@ -1,7 +1,7 @@
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+﻿import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/constants/app_constants.dart';
-import 'package:keeply_notes/core/services/notification_service.dart';
+import 'package:mindcue_notes/core/constants/app_constants.dart';
+import 'package:mindcue_notes/core/services/notification_service.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 

@@ -1,17 +1,18 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/session_manager.dart';
 import '../../../../core/utils/logger.dart';
 import '../../domain/attachment_entity.dart';
 import '../../domain/note_entity.dart';
 import '../../domain/usecases/attachment_usecases.dart';
 import '../../domain/usecases/note_crud_usecases.dart';
-import '../../reminders/domain/reminder_entity.dart';
-import '../../reminders/domain/usecases/reminder_usecases.dart';
-import '../../reminders/presentation/widgets/reminder_picker_sheet.dart';
+import 'package:mindcue_notes/features/reminders/domain/reminder_entity.dart';
+import 'package:mindcue_notes/features/reminders/domain/usecases/reminder_usecases.dart';
+import 'package:mindcue_notes/features/reminders/presentation/widgets/reminder_picker_sheet.dart';
 import '../utils/quill_delta_helper.dart';
 import '../widgets/attachment_preview_bar.dart';
 import '../widgets/note_formatting_toolbar.dart';
@@ -48,6 +49,7 @@ class NoteEditorScreen extends StatefulWidget {
     this.deleteReminder,
     this.getSubReminders,
     this.setSubReminders,
+    this.sessionManager,
     this.onNoteSaved,
   });
 
@@ -74,6 +76,7 @@ class NoteEditorScreen extends StatefulWidget {
   final DeleteReminderUseCase? deleteReminder;
   final GetSubRemindersUseCase? getSubReminders;
   final SetSubRemindersUseCase? setSubReminders;
+  final SessionManager? sessionManager;
 
   /// Optional callback invoked after a successful save.
   final void Function(NoteEntity savedNote)? onNoteSaved;
@@ -82,7 +85,8 @@ class NoteEditorScreen extends StatefulWidget {
   State<NoteEditorScreen> createState() => _NoteEditorScreenState();
 }
 
-class _NoteEditorScreenState extends State<NoteEditorScreen> {
+class _NoteEditorScreenState extends State<NoteEditorScreen>
+    with WidgetsBindingObserver {
   late final TextEditingController _titleController;
   late final QuillController _quillController;
   late final FocusNode _titleFocusNode;
@@ -92,6 +96,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   NoteEntity? _currentNote;
   late bool _isPinned;
+  late bool _isProtected;
   bool _isSaving = false;
   bool _isDirty = false;
 
@@ -100,12 +105,15 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   ReminderEntity? _currentReminder;
   StreamSubscription<ReminderEntity?>? _reminderSub;
+  Timer? _reminderExpiryTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _currentNote = widget.note;
     _isPinned = widget.note?.isPinned ?? false;
+    _isProtected = widget.note?.isProtected ?? false;
 
     _titleController = TextEditingController(text: widget.note?.title ?? '');
     _titleFocusNode = FocusNode();
@@ -154,8 +162,31 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
         setState(() {
           _currentReminder = rem;
         });
+        _scheduleReminderExpiryCheck();
       }
     });
+  }
+
+  void _scheduleReminderExpiryCheck() {
+    _reminderExpiryTimer?.cancel();
+    final rem = _currentReminder;
+    if (rem == null || !rem.isEnabled || rem.repeatType != RepeatType.none) {
+      return;
+    }
+    final remaining = rem.startDateTime.difference(DateTime.now());
+    if (remaining > Duration.zero) {
+      _reminderExpiryTimer = Timer(remaining + const Duration(milliseconds: 500), () {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (mounted) setState(() {});
+      _scheduleReminderExpiryCheck();
+    }
   }
 
   void _onContentChanged() {
@@ -166,6 +197,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _reminderExpiryTimer?.cancel();
     _attachmentsSub?.cancel();
     _reminderSub?.cancel();
     _titleController.removeListener(_onContentChanged);
@@ -206,6 +239,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           title: finalTitle,
           contentJson: contentJson,
           isPinned: _isPinned,
+          isProtected: _isProtected,
         );
         _currentNote = created;
         _subscribeToAttachments(created.id);
@@ -220,10 +254,31 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           title: finalTitle,
           contentJson: contentJson,
           isPinned: _isPinned,
+          isProtected: _isProtected,
         );
         _currentNote = updated;
         AppLogger.info('NoteEditorScreen: updated note ${updated.id}');
         widget.onNoteSaved?.call(updated);
+      }
+
+      // If this note has an active reminder, reschedule it to sync title/protection status
+      if (_currentReminder != null && _currentReminder!.isEnabled && widget.setReminder != null) {
+        final bodyText = _isProtected
+            ? 'Protected note'
+            : QuillDeltaHelper.extractPlainText(contentJson, maxLength: 100);
+        try {
+          await widget.setReminder!(
+            noteId: _currentNote!.id,
+            startDateTime: _currentReminder!.startDateTime,
+            repeatType: _currentReminder!.repeatType,
+            customDaysInterval: _currentReminder!.customDaysInterval,
+            isEnabled: true,
+            noteTitle: finalTitle,
+            noteBody: bodyText,
+          );
+        } catch (e) {
+          AppLogger.warning('Could not refresh reminder after note save: $e');
+        }
       }
 
       _isDirty = false;
@@ -415,6 +470,60 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
   }
 
+  // ─── Biometric lock & tap helpers ──────────────────────────────────────────
+
+  Future<void> _handleToggleProtection() async {
+    final willProtect = !_isProtected;
+    final session = widget.sessionManager;
+
+    if (session != null && !session.isUnlocked) {
+      final success = await session.authenticateAndUnlock(
+        localizedReason: willProtect
+            ? 'Підтвердіть особу для захисту нотатки'
+            : 'Підтвердіть особу для зняття захисту з нотатки',
+      );
+      if (!success) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Автентифікація не пройдена'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+        return;
+      }
+    }
+
+    setState(() {
+      _isProtected = willProtect;
+      _isDirty = true;
+    });
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isProtected
+                ? 'Нотатку позначено як захищену (збережіть для застосування)'
+                : 'Захист з нотатки знято (збережіть для застосування)',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  void _focusEditorToEnd() {
+    _titleFocusNode.unfocus();
+    _editorFocusNode.requestFocus();
+    final docLength = _quillController.document.length;
+    _quillController.updateSelection(
+      TextSelection.collapsed(offset: (docLength - 1).clamp(0, docLength)),
+      ChangeSource.local,
+    );
+  }
+
   // ─── Reminder Picker ───────────────────────────────────────────────────────
 
   Future<void> _openReminderPicker() async {
@@ -458,6 +567,12 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
             noteTitle: _titleController.text.trim().isNotEmpty
                 ? _titleController.text.trim()
                 : 'Note Reminder',
+            noteBody: _isProtected
+                ? 'Protected note'
+                : QuillDeltaHelper.extractPlainText(
+                    QuillDeltaHelper.documentToJson(_quillController.document),
+                    maxLength: 100,
+                  ),
           );
 
           if (widget.setSubReminders != null) {
@@ -467,13 +582,23 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
               noteTitle: _titleController.text.trim().isNotEmpty
                   ? _titleController.text.trim()
                   : 'Note Reminder',
+              noteBody: _isProtected
+                  ? 'Protected note'
+                  : QuillDeltaHelper.extractPlainText(
+                      QuillDeltaHelper.documentToJson(_quillController.document),
+                      maxLength: 100,
+                    ),
             );
           }
 
           if (mounted) {
+            setState(() {
+              _currentReminder = savedReminder;
+            });
+            _scheduleReminderExpiryCheck();
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Reminder & sub-reminders saved'),
+                content: Text('Нагадування збережено'),
                 duration: Duration(seconds: 2),
               ),
             );
@@ -482,19 +607,28 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
           AppLogger.error('Failed to set reminder', e, st);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Failed to set reminder: $e')),
+              SnackBar(
+                content: Text('Помилка збереження нагадування: $e'),
+                duration: const Duration(seconds: 3),
+              ),
             );
           }
         }
       },
-      onDelete: _currentReminder != null && widget.deleteReminder != null
+      onDelete: (_currentReminder != null || _currentNote != null) &&
+              widget.deleteReminder != null
           ? () async {
               try {
-                await widget.deleteReminder!(_currentReminder!.id);
+                if (_currentReminder != null) {
+                  await widget.deleteReminder!(_currentReminder!.id);
+                }
                 if (mounted) {
+                  setState(() {
+                    _currentReminder = null;
+                  });
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Reminder removed'),
+                      content: Text('Нагадування видалено'),
                       duration: Duration(seconds: 2),
                     ),
                   );
@@ -532,20 +666,16 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
       },
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: _buildAppBar(context, isDark),
+        appBar: _buildAppBar(context),
         body: Column(
           children: [
             Expanded(
               child: GestureDetector(
-                onTap: () {
-                  // If tapping blank area, focus the editor
-                  if (!_titleFocusNode.hasFocus &&
-                      !_editorFocusNode.hasFocus) {
-                    _editorFocusNode.requestFocus();
-                  }
-                },
+                behavior: HitTestBehavior.opaque,
+                onTap: _focusEditorToEnd,
                 child: SingleChildScrollView(
                   controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -556,16 +686,12 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         focusNode: _titleFocusNode,
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? AppColors.textPrimaryDark
-                              : AppColors.textPrimaryLight,
+                          color: theme.colorScheme.onSurface,
                         ),
                         decoration: InputDecoration(
                           hintText: 'Title',
                           hintStyle: TextStyle(
-                            color: isDark
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textHintLight,
+                            color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
                             fontWeight: FontWeight.w600,
                           ),
                           border: InputBorder.none,
@@ -575,7 +701,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         maxLines: null,
                         textCapitalization: TextCapitalization.sentences,
                         textInputAction: TextInputAction.next,
-                        onSubmitted: (_) => _editorFocusNode.requestFocus(),
+                        onSubmitted: (_) => _focusEditorToEnd(),
                       ),
                       const SizedBox(height: 8),
 
@@ -593,14 +719,23 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                       // Rich Text Editor
                       QuillEditor.basic(
                         controller: _quillController,
-                        configurations: QuillEditorConfigurations(
+                        config: const QuillEditorConfig(
                           placeholder: 'Start writing your note...',
                           padding: EdgeInsets.zero,
                           expands: false,
                           autoFocus: false,
-                          scrollable: false,
                         ),
                         focusNode: _editorFocusNode,
+                      ),
+
+                      // Tappable canvas area extending below the editor to open keyboard
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _focusEditorToEnd,
+                        child: SizedBox(
+                          height: MediaQuery.of(context).size.height * 0.6,
+                          width: double.infinity,
+                        ),
                       ),
                     ],
                   ),
@@ -622,7 +757,10 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     );
   }
 
-  AppBar _buildAppBar(BuildContext context, bool isDark) {
+  AppBar _buildAppBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final secondaryText = theme.colorScheme.onSurfaceVariant;
     final folderLabel = widget.folderName;
 
     return AppBar(
@@ -638,9 +776,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 Icon(
                   Icons.folder_outlined,
                   size: 16,
-                  color: isDark
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textSecondaryLight,
+                  color: secondaryText,
                 ),
                 const SizedBox(width: 6),
                 Flexible(
@@ -649,9 +785,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondaryLight,
+                      color: secondaryText,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -660,51 +794,56 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
             )
           : null,
       actions: [
-        // Attach image action
         IconButton(
           icon: const Icon(Icons.add_photo_alternate_outlined),
           tooltip: 'Attach Image',
           onPressed: _showImageSourcePicker,
         ),
-
-        // Reminder action button
         if (widget.setReminder != null)
           IconButton(
             icon: Icon(
               _currentReminder != null && _currentReminder!.isEnabled
-                  ? Icons.notifications_active_rounded
+                  ? (_currentReminder!.isPassed
+                      ? Icons.notifications_none_rounded
+                      : Icons.notifications_active_rounded)
                   : (_currentReminder != null
                       ? Icons.notifications_off_outlined
                       : Icons.notifications_none_rounded),
               color: _currentReminder != null && _currentReminder!.isEnabled
-                  ? AppColors.reminderActive
+                  ? (_currentReminder!.isPassed
+                      ? AppColors.reminderExpired
+                      : AppColors.reminderActive)
                   : (_currentReminder != null
                       ? Colors.orangeAccent
-                      : (isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondaryLight)),
+                      : secondaryText),
             ),
             tooltip: _currentReminder != null ? 'Edit reminder' : 'Set reminder',
             onPressed: _openReminderPicker,
           ),
-
-        // Pin toggle button
+        IconButton(
+          icon: Icon(
+            _isProtected
+                ? Icons.lock_rounded
+                : Icons.lock_outline_rounded,
+            color: _isProtected
+                ? (isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark)
+                : secondaryText,
+          ),
+          onPressed: _handleToggleProtection,
+          tooltip: _isProtected ? 'Захищена нотатка' : 'Захистити нотатку',
+        ),
         IconButton(
           icon: Icon(
             _isPinned
                 ? Icons.push_pin_rounded
                 : Icons.push_pin_outlined,
             color: _isPinned
-                ? AppColors.primaryWarmDark
-                : (isDark
-                    ? AppColors.textSecondaryDark
-                    : AppColors.textSecondaryLight),
+                ? (isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark)
+                : secondaryText,
           ),
           onPressed: _togglePin,
           tooltip: _isPinned ? 'Unpin note' : 'Pin note',
         ),
-
-        // Save checkmark button
         if (_isSaving)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 14),
@@ -719,10 +858,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
             icon: Icon(
               Icons.check_rounded,
               color: _isDirty
-                  ? AppColors.primaryWarmDark
-                  : (isDark
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textHintLight),
+                  ? (isDark ? AppColors.primaryWarm : AppColors.primaryWarmDark)
+                  : theme.disabledColor,
             ),
             onPressed: () async {
               final success = await _saveNote();
@@ -733,12 +870,11 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                     duration: Duration(seconds: 1),
                   ),
                 );
+                Navigator.of(context).pop();
               }
             },
             tooltip: 'Save note',
           ),
-
-        // Context menu (for existing note)
         if (_currentNote != null)
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert_rounded),

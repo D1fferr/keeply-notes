@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import '../../../../core/constants/app_colors.dart';
 
-/// Minimalist rich text formatting toolbar for Keeply Notes.
+/// Minimalist rich text formatting toolbar for Mindcue Notes.
 ///
 /// Supports:
 /// - Undo / Redo

@@ -11,11 +11,13 @@ class SaveAttachmentUseCase {
   Future<AttachmentEntity> call({
     required String noteId,
     required Uint8List rawBytes,
+    String? id,
     String fileExtension = 'jpg',
   }) =>
       _repository.saveAttachment(
         noteId: noteId,
         rawBytes: rawBytes,
+        id: id,
         fileExtension: fileExtension,
       );
 }

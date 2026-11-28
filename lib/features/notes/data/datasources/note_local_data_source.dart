@@ -35,6 +35,7 @@ abstract interface class NoteLocalDataSource {
     required String title,
     required String contentJson,
     required bool isPinned,
+    bool isProtected = false,
     required DateTime createdAt,
     required DateTime updatedAt,
   });
@@ -46,11 +47,19 @@ abstract interface class NoteLocalDataSource {
     required String title,
     required String contentJson,
     bool? isPinned,
+    bool? isProtected,
     required DateTime updatedAt,
   });
 
   /// Toggles the [isPinned] status of the note.
   Future<NoteEntity> togglePin(String id, DateTime updatedAt);
+
+  /// Sets or clears the [isProtected] status of the note.
+  Future<NoteEntity> updateNoteProtection(
+    String id,
+    bool isProtected,
+    DateTime updatedAt,
+  );
 
   /// Moves the note to [newFolderId] (or root if null).
   Future<NoteEntity> updateNoteFolder(

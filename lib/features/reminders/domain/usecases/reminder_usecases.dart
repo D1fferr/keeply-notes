@@ -44,6 +44,7 @@ class SetReminderUseCase {
     int? customDaysInterval,
     bool isEnabled = true,
     String? noteTitle,
+    String? noteBody,
   }) =>
       _repository.setReminder(
         noteId: noteId,
@@ -52,6 +53,7 @@ class SetReminderUseCase {
         customDaysInterval: customDaysInterval,
         isEnabled: isEnabled,
         noteTitle: noteTitle,
+        noteBody: noteBody,
       );
 }
 
@@ -144,11 +146,13 @@ class SetSubRemindersUseCase {
     required String reminderId,
     required List<SubReminderEntity> subReminders,
     String? noteTitle,
+    String? noteBody,
   }) =>
       _repository.setSubRemindersForReminder(
         reminderId: reminderId,
         subReminders: subReminders,
         noteTitle: noteTitle,
+        noteBody: noteBody,
       );
 }
 

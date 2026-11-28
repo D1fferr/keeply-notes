@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// App color palette for Keeply Notes following a minimalist aesthetic:
+/// App color palette for Mindcue Notes following a minimalist aesthetic:
 /// Crisp white backgrounds (#FFFFFF, #FAFAFA) complemented by soft, light warm cream accents.
 ///
 /// All colors are carefully chosen to meet WCAG AA contrast ratios on their
@@ -79,6 +79,9 @@ class AppColors {
 
   /// Active reminder indicator — accessible green.
   static const Color reminderActive = Color(0xFF388E3C);
+
+  /// Expired / passed reminder indicator — accessible warm amber/yellow.
+  static const Color reminderExpired = Color(0xFFE69B00);
 
   /// Subtle divider line between list items.
   static const Color divider = Color(0xFFE8E3DC);

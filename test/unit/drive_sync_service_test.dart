@@ -1,16 +1,16 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
-import 'package:keeply_notes/core/database/app_database.dart';
-import 'package:keeply_notes/features/sync/data/services/drive_sync_service.dart';
-import 'package:keeply_notes/features/sync/domain/entities/google_user_entity.dart';
-import 'package:keeply_notes/features/sync/domain/repositories/google_auth_repository.dart';
-import 'package:keeply_notes/features/sync/domain/services/hkdf_key_derivation_service.dart';
-import 'package:keeply_notes/features/sync/domain/services/sync_encryption_service.dart';
+import 'package:mindcue_notes/core/database/app_database.dart';
+import 'package:mindcue_notes/features/sync/data/services/drive_sync_service.dart';
+import 'package:mindcue_notes/features/sync/domain/entities/google_user_entity.dart';
+import 'package:mindcue_notes/features/sync/domain/repositories/google_auth_repository.dart';
+import 'package:mindcue_notes/features/sync/domain/services/hkdf_key_derivation_service.dart';
+import 'package:mindcue_notes/features/sync/domain/services/sync_encryption_service.dart';
 
 class FakeFilesResource extends Fake implements drive.FilesResource {
   final Map<String, drive.File> remoteFiles = {};
@@ -18,90 +18,63 @@ class FakeFilesResource extends Fake implements drive.FilesResource {
   int _idCounter = 1;
 
   @override
-  Future<drive.FileList> list({
-    String? spaces,
-    String? q,
-    String? $fields,
-    int? pageSize,
-    String? pageToken,
-    bool? includeItemsFromAllDrives,
-    bool? supportsAllDrives,
-  }) async {
-    return drive.FileList(files: remoteFiles.values.toList());
-  }
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #list) {
+      return Future.value(drive.FileList(files: remoteFiles.values.toList()));
+    }
+    if (invocation.memberName == #create) {
+      final request = invocation.positionalArguments[0] as drive.File;
+      final uploadMedia = invocation.namedArguments[#uploadMedia] as drive.Media?;
+      final fileId = 'drive_file_${_idCounter++}';
+      request.id = fileId;
+      request.modifiedTime = DateTime.now().toUtc();
+      remoteFiles[fileId] = request;
 
-  @override
-  Future<drive.File> create(
-    drive.File request, {
-    drive.UploadOptions uploadOptions = drive.UploadOptions.defaultOptions,
-    drive.Media? uploadMedia,
-    String? $fields,
-    bool? ignoreDefaultVisibility,
-    bool? keepRevisionForever,
-    String? ocrLanguage,
-    bool? supportsAllDrives,
-    bool? useContentAsIndexableText,
-  }) async {
-    final fileId = 'drive_file_${_idCounter++}';
-    request.id = fileId;
-    request.modifiedTime = DateTime.now().toUtc();
-    remoteFiles[fileId] = request;
-
-    if (uploadMedia != null) {
-      final builder = BytesBuilder(copy: false);
-      await for (final chunk in uploadMedia.stream) {
-        builder.add(chunk);
+      if (uploadMedia != null) {
+        return () async {
+          final builder = BytesBuilder(copy: false);
+          await for (final chunk in uploadMedia.stream) {
+            builder.add(chunk);
+          }
+          fileContents[fileId] = builder.toBytes();
+          return request;
+        }();
       }
-      fileContents[fileId] = builder.toBytes();
+      return Future.value(request);
     }
+    if (invocation.memberName == #update) {
+      final request = invocation.positionalArguments[0] as drive.File;
+      final fileId = invocation.positionalArguments[1] as String;
+      final uploadMedia = invocation.namedArguments[#uploadMedia] as drive.Media?;
+      final existing = remoteFiles[fileId] ?? request;
+      existing.name = request.name ?? existing.name;
+      existing.appProperties = request.appProperties ?? existing.appProperties;
+      existing.modifiedTime = DateTime.now().toUtc();
 
-    return request;
-  }
-
-  @override
-  Future<drive.File> update(
-    drive.File request,
-    String fileId, {
-    drive.UploadOptions uploadOptions = drive.UploadOptions.defaultOptions,
-    drive.Media? uploadMedia,
-    String? $fields,
-    String? addParents,
-    bool? keepRevisionForever,
-    String? ocrLanguage,
-    String? removeParents,
-    bool? supportsAllDrives,
-    bool? useContentAsIndexableText,
-  }) async {
-    final existing = remoteFiles[fileId] ?? request;
-    existing.name = request.name ?? existing.name;
-    existing.appProperties = request.appProperties ?? existing.appProperties;
-    existing.modifiedTime = DateTime.now().toUtc();
-
-    if (uploadMedia != null) {
-      final builder = BytesBuilder(copy: false);
-      await for (final chunk in uploadMedia.stream) {
-        builder.add(chunk);
+      if (uploadMedia != null) {
+        return () async {
+          final builder = BytesBuilder(copy: false);
+          await for (final chunk in uploadMedia.stream) {
+            builder.add(chunk);
+          }
+          fileContents[fileId] = builder.toBytes();
+          remoteFiles[fileId] = existing;
+          return existing;
+        }();
       }
-      fileContents[fileId] = builder.toBytes();
+      remoteFiles[fileId] = existing;
+      return Future.value(existing);
     }
-
-    remoteFiles[fileId] = existing;
-    return existing;
-  }
-
-  @override
-  Future<Object> get(
-    String fileId, {
-    drive.DownloadOptions downloadOptions = drive.DownloadOptions.metadata,
-    String? $fields,
-    bool? acknowledgeAbuse,
-    bool? supportsAllDrives,
-  }) async {
-    if (downloadOptions == drive.DownloadOptions.fullMedia) {
-      final bytes = fileContents[fileId] ?? const <int>[];
-      return drive.Media(Stream.value(bytes), bytes.length);
+    if (invocation.memberName == #get) {
+      final fileId = invocation.positionalArguments[0] as String;
+      final downloadOptions = invocation.namedArguments[#downloadOptions] as drive.DownloadOptions?;
+      if (downloadOptions == drive.DownloadOptions.fullMedia) {
+        final bytes = fileContents[fileId] ?? const <int>[];
+        return Future.value(drive.Media(Stream.value(bytes), bytes.length));
+      }
+      return Future.value(remoteFiles[fileId]!);
     }
-    return remoteFiles[fileId]!;
+    return super.noSuchMethod(invocation);
   }
 }
 
@@ -178,7 +151,7 @@ void main() {
       );
 
       fakeAuth = FakeGoogleAuthRepository(currentUser: user)..driveApi = fakeDriveApi;
-      tempDir = await Directory.systemTemp.createTemp('keeply_sync_test_');
+      tempDir = await Directory.systemTemp.createTemp('mindcue_sync_test_');
 
       syncKey = keyEngine.deriveKey(user.id);
 
@@ -470,6 +443,167 @@ void main() {
       expect(downloadedRecord, isNotNull);
       expect(File(downloadedRecord!.localPath).existsSync(), isTrue);
       expect(await File(downloadedRecord.localPath).readAsBytes(), remoteMediaBytes);
+    });
+
+    test('syncFolders: downloads nested subfolders in hierarchical order without FK failure', () async {
+      // Create root folder and child folder in reverse order on remote to test dependency ordering
+      final childFolderJson = {
+        'id': 'folder-child',
+        'parent_id': 'folder-root',
+        'name': 'Projects',
+        'is_protected': false,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'is_deleted': false,
+      };
+      final rootFolderJson = {
+        'id': 'folder-root',
+        'parent_id': null,
+        'name': 'Work',
+        'is_protected': false,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'is_deleted': false,
+      };
+
+      // Put child folder first in fake remote
+      await fakeFiles.create(
+        drive.File()
+          ..name = 'folder_folder-child.enc'
+          ..appProperties = {
+            'entityType': 'folder',
+            'entityId': 'folder-child',
+            'updatedAt': DateTime.now().toUtc().toIso8601String(),
+            'isDeleted': 'false',
+          },
+        uploadMedia: drive.Media(
+          Stream.value(encryptionService.encryptJson(jsonMap: childFolderJson, key: syncKey)),
+          1,
+        ),
+      );
+      await fakeFiles.create(
+        drive.File()
+          ..name = 'folder_folder-root.enc'
+          ..appProperties = {
+            'entityType': 'folder',
+            'entityId': 'folder-root',
+            'updatedAt': DateTime.now().toUtc().toIso8601String(),
+            'isDeleted': 'false',
+          },
+        uploadMedia: drive.Media(
+          Stream.value(encryptionService.encryptJson(jsonMap: rootFolderJson, key: syncKey)),
+          1,
+        ),
+      );
+
+      final result = await syncService.syncAll(
+        customDriveApi: fakeDriveApi,
+        customKey: syncKey,
+      );
+
+      expect(result.success, isTrue);
+      expect(result.foldersDownloaded, 2);
+
+      final rootInDb = await (db.select(db.folders)..where((f) => f.id.equals('folder-root'))).getSingleOrNull();
+      final childInDb = await (db.select(db.folders)..where((f) => f.id.equals('folder-child'))).getSingleOrNull();
+      expect(rootInDb, isNotNull);
+      expect(childInDb, isNotNull);
+      expect(childInDb!.parentId, 'folder-root');
+    });
+
+    test('syncNotes: preserves isProtected flag on note during upload and download', () async {
+      // 1. Upload protected note
+      await db.into(db.notes).insert(
+            NotesCompanion.insert(
+              id: 'note-protected-1',
+              title: 'Secret Note',
+              contentJson: '[]',
+              isProtected: const Value(true),
+              createdAt: DateTime.now().toUtc(),
+              updatedAt: DateTime.now().toUtc(),
+            ),
+          );
+
+      final result1 = await syncService.syncAll(
+        customDriveApi: fakeDriveApi,
+        customKey: syncKey,
+      );
+      expect(result1.success, isTrue);
+      expect(result1.notesUploaded, 1);
+
+      // Verify encrypted payload on remote contains is_protected = true
+      final remoteFile = fakeFiles.remoteFiles.values.firstWhere((f) => f.name == 'note_note-protected-1.enc');
+      final remoteBytes = fakeFiles.fileContents[remoteFile.id!]!;
+      final jsonMap = encryptionService.decryptJson(encryptedPayload: Uint8List.fromList(remoteBytes), key: syncKey);
+      expect(jsonMap['is_protected'], isTrue);
+
+      // 2. Clear local db and download to verify isProtected is restored
+      await db.delete(db.notes).go();
+      final result2 = await syncService.syncAll(
+        customDriveApi: fakeDriveApi,
+        customKey: syncKey,
+      );
+      expect(result2.success, isTrue);
+      expect(result2.notesDownloaded, 1);
+
+      final restoredNote = await (db.select(db.notes)..where((n) => n.id.equals('note-protected-1'))).getSingle();
+      expect(restoredNote.isProtected, isTrue);
+    });
+
+    test('syncAll: triggers onRemindersUpdated callback when notes with reminders are downloaded', () async {
+      bool remindersRescheduled = false;
+      final serviceWithCallback = DriveSyncService(
+        db: db,
+        authRepository: fakeAuth,
+        keyEngine: keyEngine,
+        encryptionService: encryptionService,
+        getDocumentsDirectory: () async => tempDir,
+        onRemindersUpdated: () async {
+          remindersRescheduled = true;
+        },
+      );
+
+      final noteWithReminderJson = {
+        'id': 'note-with-alarm',
+        'title': 'Alarm Note',
+        'content_json': '[]',
+        'is_pinned': false,
+        'is_protected': false,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'is_deleted': false,
+        'reminder': {
+          'id': 'rem-alarm-1',
+          'start_date_time': DateTime.now().add(const Duration(hours: 2)).toUtc().toIso8601String(),
+          'repeat_type': 'daily',
+          'is_enabled': true,
+          'sub_reminders': [],
+        },
+      };
+
+      await fakeFiles.create(
+        drive.File()
+          ..name = 'note_note-with-alarm.enc'
+          ..appProperties = {
+            'entityType': 'note',
+            'entityId': 'note-with-alarm',
+            'updatedAt': DateTime.now().toUtc().toIso8601String(),
+            'isDeleted': 'false',
+          },
+        uploadMedia: drive.Media(
+          Stream.value(encryptionService.encryptJson(jsonMap: noteWithReminderJson, key: syncKey)),
+          1,
+        ),
+      );
+
+      final result = await serviceWithCallback.syncAll(
+        customDriveApi: fakeDriveApi,
+        customKey: syncKey,
+      );
+
+      expect(result.success, isTrue);
+      expect(result.notesDownloaded, 1);
+      expect(remindersRescheduled, isTrue);
     });
   });
 }

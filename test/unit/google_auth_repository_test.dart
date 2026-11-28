@@ -1,10 +1,10 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:keeply_notes/core/services/google_auth_service.dart';
-import 'package:keeply_notes/features/sync/data/repositories/google_auth_repository_impl.dart';
-import 'package:keeply_notes/features/sync/domain/entities/google_user_entity.dart';
-import 'package:keeply_notes/features/sync/domain/repositories/google_auth_repository.dart';
+import 'package:mindcue_notes/core/services/google_auth_service.dart';
+import 'package:mindcue_notes/features/sync/data/repositories/google_auth_repository_impl.dart';
+import 'package:mindcue_notes/features/sync/domain/entities/google_user_entity.dart';
+import 'package:mindcue_notes/features/sync/domain/repositories/google_auth_repository.dart';
 
 class FakeGoogleSignInAccount extends Fake implements GoogleSignInAccount {
   FakeGoogleSignInAccount({

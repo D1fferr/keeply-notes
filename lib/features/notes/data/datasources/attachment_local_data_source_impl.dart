@@ -31,7 +31,7 @@ class AttachmentLocalDataSourceImpl implements AttachmentLocalDataSource {
       fileSize: Value(fileSize),
     );
 
-    await _db.into(_db.attachments).insert(companion);
+    await _db.into(_db.attachments).insertOnConflictUpdate(companion);
     AppLogger.debug('AttachmentLocalDataSource: inserted attachment $id for note $noteId');
 
     final row = await (_db.select(_db.attachments)..where((a) => a.id.equals(id))).getSingle();

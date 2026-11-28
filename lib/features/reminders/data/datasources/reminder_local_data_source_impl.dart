@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../notes/domain/note_entity.dart';
 import '../../domain/reminder_entity.dart';
 import 'reminder_local_data_source.dart';
 
@@ -49,6 +50,25 @@ class ReminderLocalDataSourceImpl implements ReminderLocalDataSource {
           ..where((r) => r.noteId.equals(noteId)))
         .watchSingleOrNull()
         .map((row) => row == null ? null : _toEntity(row));
+  }
+
+  @override
+  Future<NoteEntity?> getNoteByNoteId(String noteId) async {
+    final row = await (_db.select(_db.notes)
+          ..where((n) => n.id.equals(noteId)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    return NoteEntity(
+      id: row.id,
+      folderId: row.folderId,
+      title: row.title,
+      contentJson: row.contentJson,
+      isPinned: row.isPinned,
+      isProtected: row.isProtected,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      isDeleted: row.isDeleted,
+    );
   }
 
   @override
@@ -101,12 +121,17 @@ class ReminderLocalDataSourceImpl implements ReminderLocalDataSource {
 
   @override
   Future<void> deleteReminder(String id) async {
+    await (_db.delete(_db.subReminders)..where((s) => s.reminderId.equals(id))).go();
     await (_db.delete(_db.reminders)..where((r) => r.id.equals(id))).go();
     AppLogger.debug('ReminderLocalDataSource: deleted reminder $id');
   }
 
   @override
   Future<void> deleteReminderByNoteId(String noteId) async {
+    final existing = await getReminderByNoteId(noteId);
+    if (existing != null) {
+      await (_db.delete(_db.subReminders)..where((s) => s.reminderId.equals(existing.id))).go();
+    }
     await (_db.delete(_db.reminders)..where((r) => r.noteId.equals(noteId))).go();
     AppLogger.debug('ReminderLocalDataSource: deleted reminder for note $noteId');
   }
@@ -186,6 +211,7 @@ class ReminderLocalDataSourceImpl implements ReminderLocalDataSource {
                 offsetMinutes: Value(sub.offsetMinutes),
                 exactTime: Value(sub.exactTime),
               ),
+              mode: InsertMode.insertOrReplace,
             );
       }
     });

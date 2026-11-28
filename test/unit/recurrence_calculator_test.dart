@@ -1,6 +1,6 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/features/reminders/domain/reminder_entity.dart';
-import 'package:keeply_notes/features/reminders/domain/services/recurrence_calculator.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:mindcue_notes/features/reminders/domain/reminder_entity.dart';
+import 'package:mindcue_notes/features/reminders/domain/services/recurrence_calculator.dart';
 
 void main() {
   group('RecurrenceCalculator Unit Tests (Task 4.2)', () {

@@ -36,6 +36,11 @@ import 'features/reminders/domain/usecases/reminder_usecases.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Global uncaught error protection to prevent crashes
+  FlutterError.onError = (FlutterErrorDetails details) {
+    AppLogger.error('Uncaught Flutter error', details.exception, details.stack);
+  };
+
   final secureStorageService = SecureStorageService();
   final encryptionService = const EncryptionService();
 
@@ -57,6 +62,7 @@ Future<void> main() async {
   final notificationService = NotificationService();
   try {
     await notificationService.init();
+    await notificationService.requestPermissions();
   } catch (e, st) {
     AppLogger.error('Warning: could not initialize NotificationService', e, st);
   }
@@ -87,6 +93,7 @@ Future<void> main() async {
   final deleteNoteUseCase = DeleteNoteUseCase(noteRepository);
   final togglePinNoteUseCase = TogglePinNoteUseCase(noteRepository);
   final moveNoteUseCase = MoveNoteUseCase(noteRepository);
+  final setNoteProtectionUseCase = SetNoteProtectionUseCase(noteRepository);
   final watchNotesInFolderUseCase = WatchNotesInFolderUseCase(noteRepository);
   final searchNotesUseCase = SearchNotesUseCase(noteRepository);
 
@@ -95,6 +102,7 @@ Future<void> main() async {
     togglePinNote: togglePinNoteUseCase,
     deleteNote: deleteNoteUseCase,
     moveNote: moveNoteUseCase,
+    setNoteProtection: setNoteProtectionUseCase,
   );
 
   // ── Wire up attachment feature (AES-256 disk encryption) ───────────────────
@@ -140,6 +148,8 @@ Future<void> main() async {
   final driveSyncService = DriveSyncService(
     db: db,
     authRepository: googleAuthRepository,
+    attachmentRepository: attachmentRepository,
+    onRemindersUpdated: () => rescheduleAllRemindersUseCase(),
     keyEngine: const SyncKeyDerivationEngine(),
     encryptionService: const SyncEncryptionService(),
   );
@@ -158,7 +168,7 @@ Future<void> main() async {
     AppLogger.error('Failed to reschedule reminders on startup', e, st);
   }
 
-  runApp(KeeplyNotesApp(
+  runApp(MindcueNotesApp(
     folderCubit: folderCubit,
     notesCubit: notesCubit,
     createNoteUseCase: createNoteUseCase,
@@ -184,8 +194,8 @@ Future<void> main() async {
 
 // ─── App root ─────────────────────────────────────────────────────────────────
 
-class KeeplyNotesApp extends StatelessWidget {
-  const KeeplyNotesApp({
+class MindcueNotesApp extends StatelessWidget {
+  const MindcueNotesApp({
     super.key,
     required this.folderCubit,
     required this.notesCubit,

@@ -1,6 +1,8 @@
 import 'package:uuid/uuid.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../notes/domain/note_entity.dart';
+import '../../../notes/presentation/utils/quill_delta_helper.dart';
 import '../../domain/reminder_entity.dart';
 import '../../domain/repositories/reminder_repository.dart';
 import '../../domain/services/recurrence_calculator.dart';
@@ -53,6 +55,7 @@ class ReminderRepositoryImpl implements ReminderRepository {
     int? customDaysInterval,
     bool isEnabled = true,
     String? noteTitle,
+    String? noteBody,
   }) async {
     final reminderId = _uuid.v4();
 
@@ -67,7 +70,7 @@ class ReminderRepositoryImpl implements ReminderRepository {
 
     // Schedule or cancel native alarms based on enabled status
     if (isEnabled) {
-      await _scheduleNativeNotification(entity, noteTitle: noteTitle);
+      await _scheduleNativeNotification(entity, noteTitle: noteTitle, noteBody: noteBody);
     } else {
       await _cancelNativeNotification(entity.id);
     }
@@ -176,15 +179,15 @@ class ReminderRepositoryImpl implements ReminderRepository {
             SubReminderCalculator.isFutureTrigger(
                 triggerDateTime: subTrigger)) {
           final zonedTime = _notificationService.toZonedTime(subTrigger);
-          final title = (noteTitle != null && noteTitle.trim().isNotEmpty)
-              ? noteTitle.trim()
-              : 'Note Reminder';
+          final content = await _resolveNotificationContent(
+            reminder: parent,
+            noteTitle: noteTitle,
+          );
 
           await _notificationService.scheduleZonedNotification(
             id: _subNotificationId(sub.id),
-            title: title,
-            body:
-                'Sub-reminder (${SubReminderCalculator.formatDescription(sub)})',
+            title: content.title,
+            body: content.body,
             scheduledDate: zonedTime,
             payload: parent.noteId,
             isSubReminder: true,
@@ -201,6 +204,7 @@ class ReminderRepositoryImpl implements ReminderRepository {
     required String reminderId,
     required List<SubReminderEntity> subReminders,
     String? noteTitle,
+    String? noteBody,
   }) async {
     final capped =
         subReminders.take(SubReminderCalculator.maxSubReminders).toList();
@@ -228,31 +232,18 @@ class ReminderRepositoryImpl implements ReminderRepository {
       );
 
       if (primaryTrigger != null) {
-        for (final sub in capped) {
-          final subTrigger = SubReminderCalculator.calculateTriggerDateTime(
-            primaryTriggerDateTime: primaryTrigger,
-            subReminder: sub,
-          );
+        final content = await _resolveNotificationContent(
+          reminder: parent,
+          noteTitle: noteTitle,
+          noteBody: noteBody,
+        );
 
-          if (subTrigger != null &&
-              SubReminderCalculator.isFutureTrigger(
-                  triggerDateTime: subTrigger)) {
-            final zonedTime = _notificationService.toZonedTime(subTrigger);
-            final title = (noteTitle != null && noteTitle.trim().isNotEmpty)
-                ? noteTitle.trim()
-                : 'Note Reminder';
-
-            await _notificationService.scheduleZonedNotification(
-              id: _subNotificationId(sub.id),
-              title: title,
-              body:
-                  'Sub-reminder (${SubReminderCalculator.formatDescription(sub)})',
-              scheduledDate: zonedTime,
-              payload: parent.noteId,
-              isSubReminder: true,
-            );
-          }
-        }
+        await _scheduleSubRemindersForReminder(
+          reminder: parent,
+          primaryTriggerDate: primaryTrigger,
+          title: content.title,
+          body: content.body,
+        );
       }
     }
   }
@@ -268,6 +259,7 @@ class ReminderRepositoryImpl implements ReminderRepository {
   Future<void> _scheduleNativeNotification(
     ReminderEntity reminder, {
     String? noteTitle,
+    String? noteBody,
   }) async {
     final nextTrigger = RecurrenceCalculator.getNextTriggerDate(
       startDateTime: reminder.startDateTime,
@@ -285,26 +277,19 @@ class ReminderRepositoryImpl implements ReminderRepository {
       return;
     }
 
-    final zonedTime = _notificationService.toZonedTime(nextTrigger);
-    final title = (noteTitle != null && noteTitle.trim().isNotEmpty)
-        ? noteTitle.trim()
-        : 'Note Reminder';
+    final content = await _resolveNotificationContent(
+      reminder: reminder,
+      noteTitle: noteTitle,
+      noteBody: noteBody,
+    );
 
-    final body = switch (reminder.repeatType) {
-      RepeatType.none => 'Scheduled reminder',
-      RepeatType.daily => 'Daily reminder',
-      RepeatType.weekly => 'Weekly reminder',
-      RepeatType.monthly => 'Monthly reminder',
-      RepeatType.yearly => 'Yearly reminder',
-      RepeatType.customDays =>
-        'Reminder (every ${reminder.customDaysInterval ?? 1} days)',
-    };
+    final zonedTime = _notificationService.toZonedTime(nextTrigger);
 
     // 1. Schedule primary reminder alarm
     await _notificationService.scheduleZonedNotification(
       id: notifId,
-      title: title,
-      body: body,
+      title: content.title,
+      body: content.body,
       scheduledDate: zonedTime,
       payload: reminder.noteId,
       isSubReminder: false,
@@ -314,14 +299,75 @@ class ReminderRepositoryImpl implements ReminderRepository {
     await _scheduleSubRemindersForReminder(
       reminder: reminder,
       primaryTriggerDate: nextTrigger,
-      noteTitle: noteTitle,
+      title: content.title,
+      body: content.body,
     );
+  }
+
+  /// Resolves the notification title and body based on the note's protection status.
+  /// If the note is protected, the body is strictly 'Protected note'.
+  Future<({String title, String body})> _resolveNotificationContent({
+    required ReminderEntity reminder,
+    String? noteTitle,
+    String? noteBody,
+  }) async {
+    NoteEntity? note;
+    try {
+      note = await _dataSource.getNoteByNoteId(reminder.noteId);
+    } catch (_) {}
+
+    final isProtected = note?.isProtected ?? false;
+
+    final resolvedTitle = (noteTitle != null && noteTitle.trim().isNotEmpty)
+        ? noteTitle.trim()
+        : (note != null && note.title.trim().isNotEmpty
+            ? note.title.trim()
+            : 'Note Reminder');
+
+    if (isProtected) {
+      return (title: resolvedTitle, body: 'Protected note');
+    }
+
+    final rawBody = noteBody ??
+        (note != null
+            ? QuillDeltaHelper.extractPlainText(note.contentJson, maxLength: 100)
+            : null);
+
+    final resolvedBody = _buildNotificationBody(reminder, rawBody);
+    return (title: resolvedTitle, body: resolvedBody);
+  }
+
+  /// Builds a compact notification body: first non-empty line of [noteBody],
+  /// falling back to a repeat-type label.
+  String _buildNotificationBody(ReminderEntity reminder, String? noteBody) {
+    if (noteBody != null && noteBody.trim().isNotEmpty) {
+      // Take only the first non-empty line, capped at 100 chars
+      final firstLine = noteBody
+          .split('\n')
+          .map((l) => l.trim())
+          .firstWhere((l) => l.isNotEmpty, orElse: () => '');
+      if (firstLine.isNotEmpty) {
+        return firstLine.length > 100
+            ? '${firstLine.substring(0, 100)}…'
+            : firstLine;
+      }
+    }
+    return switch (reminder.repeatType) {
+      RepeatType.none => 'Нагадування',
+      RepeatType.daily => 'Щоденне нагадування',
+      RepeatType.weekly => 'Щотижневе нагадування',
+      RepeatType.monthly => 'Щомісячне нагадування',
+      RepeatType.yearly => 'Щорічне нагадування',
+      RepeatType.customDays =>
+        'Нагадування (кожні ${reminder.customDaysInterval ?? 1} дн.)',
+    };
   }
 
   Future<void> _scheduleSubRemindersForReminder({
     required ReminderEntity reminder,
     required DateTime primaryTriggerDate,
-    String? noteTitle,
+    required String title,
+    required String body,
   }) async {
     final subReminders =
         await _dataSource.getSubRemindersByReminderId(reminder.id);
@@ -342,14 +388,11 @@ class ReminderRepositoryImpl implements ReminderRepository {
       }
 
       final zonedTime = _notificationService.toZonedTime(subTrigger);
-      final title = (noteTitle != null && noteTitle.trim().isNotEmpty)
-          ? noteTitle.trim()
-          : 'Note Reminder';
 
       await _notificationService.scheduleZonedNotification(
         id: subNotifId,
         title: title,
-        body: 'Sub-reminder (${SubReminderCalculator.formatDescription(sub)})',
+        body: body,
         scheduledDate: zonedTime,
         payload: reminder.noteId,
         isSubReminder: true,

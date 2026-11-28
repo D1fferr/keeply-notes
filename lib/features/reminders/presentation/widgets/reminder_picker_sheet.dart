@@ -635,6 +635,18 @@ class _ReminderPickerSheetState extends State<ReminderPickerSheet> {
                         ),
                       ),
                       const Spacer(),
+                      if (_subReminders.isNotEmpty)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 4),
+                            visualDensity: VisualDensity.compact,
+                            foregroundColor: Colors.redAccent,
+                          ),
+                          onPressed: () => setState(() => _subReminders.clear()),
+                          child: const Text('Clear all',
+                              style: TextStyle(fontSize: 12)),
+                        ),
                       if (_subReminders.length <
                           SubReminderCalculator.maxSubReminders)
                         TextButton.icon(
@@ -735,7 +747,7 @@ class _ReminderPickerSheetState extends State<ReminderPickerSheet> {
               onPressed: _save,
             ),
 
-            if (widget.existingReminder != null && widget.onDelete != null) ...[
+            if (widget.onDelete != null) ...[
               const SizedBox(height: 10),
               TextButton.icon(
                 icon: const Icon(Icons.delete_outline_rounded,

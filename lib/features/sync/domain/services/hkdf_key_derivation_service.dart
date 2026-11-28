@@ -89,7 +89,7 @@ class SyncKeyDerivationEngine {
     String? defaultSalt,
     String? defaultInfo,
   })  : _defaultSalt = defaultSalt ?? AppConstants.syncSalt,
-        _defaultInfo = defaultInfo ?? 'keeply-notes-e2ee-sync-key-v1';
+        _defaultInfo = defaultInfo ?? 'mindcue-notes-e2ee-sync-key-v1';
 
   final String _defaultSalt;
   final String _defaultInfo;

@@ -1,6 +1,6 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/features/reminders/domain/reminder_entity.dart';
-import 'package:keeply_notes/features/reminders/domain/services/sub_reminder_calculator.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:mindcue_notes/features/reminders/domain/reminder_entity.dart';
+import 'package:mindcue_notes/features/reminders/domain/services/sub_reminder_calculator.dart';
 
 void main() {
   group('SubReminderCalculator Unit Tests (Task 4.3)', () {

@@ -1,8 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
 
-/// Central theme definition for Keeply Notes.
+/// Central theme definition for Mindcue Notes.
 ///
 /// Design intent:
 /// - Material 3 with flat, elevation-free surfaces.
@@ -104,7 +105,7 @@ class AppTheme {
       ),
 
       // ── Card ───────────────────────────────────────────────────────────────
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: AppColors.lightCardBackground,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -115,7 +116,7 @@ class AppTheme {
       ),
 
       // ── Dialog ─────────────────────────────────────────────────────────────
-      dialogTheme: DialogTheme(
+      dialogTheme: DialogThemeData(
         backgroundColor: AppColors.lightSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 4,
@@ -402,7 +403,7 @@ class AppTheme {
       ),
 
       // ── Card ───────────────────────────────────────────────────────────────
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: AppColors.darkCardBackground,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -413,7 +414,7 @@ class AppTheme {
       ),
 
       // ── Dialog ─────────────────────────────────────────────────────────────
-      dialogTheme: DialogTheme(
+      dialogTheme: DialogThemeData(
         backgroundColor: AppColors.darkSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 8,

@@ -20,7 +20,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(QueryExecutor e) : super(e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration {
@@ -28,6 +28,11 @@ class AppDatabase extends _$AppDatabase {
       beforeOpen: (details) async {
         // Enable foreign keys support in SQLite
         await customStatement('PRAGMA foreign_keys = ON;');
+      },
+      onUpgrade: (m, from, to) async {
+        if (from < 2) {
+          await m.addColumn(notes, notes.isProtected);
+        }
       },
       onCreate: (m) async {
         await m.createAll();

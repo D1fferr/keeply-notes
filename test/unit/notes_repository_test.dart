@@ -1,8 +1,8 @@
-import 'package:drift/native.dart';
+﻿import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/database/app_database.dart';
-import 'package:keeply_notes/features/notes/data/datasources/note_local_data_source_impl.dart';
-import 'package:keeply_notes/features/notes/data/repositories/note_repository_impl.dart';
+import 'package:mindcue_notes/core/database/app_database.dart';
+import 'package:mindcue_notes/features/notes/data/datasources/note_local_data_source_impl.dart';
+import 'package:mindcue_notes/features/notes/data/repositories/note_repository_impl.dart';
 
 void main() {
   group('NoteRepository & NoteLocalDataSource Unit Tests', () {

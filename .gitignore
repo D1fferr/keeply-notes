@@ -58,3 +58,5 @@ DerivedData/
 .env
 *.pem
 *.keystore
+# Widget Preview related
+.widget_preview/

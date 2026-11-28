@@ -1,7 +1,7 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/features/notes/presentation/utils/quill_delta_helper.dart';
+import 'package:mindcue_notes/features/notes/presentation/utils/quill_delta_helper.dart';
 
 void main() {
   group('QuillDeltaHelper Unit Tests', () {
@@ -25,13 +25,13 @@ void main() {
 
     test('parseDocument with valid Delta JSON loads content correctly', () {
       final deltaJson = jsonEncode([
-        {'insert': 'Hello Keeply Notes!\\n'}
+        {'insert': 'Hello Mindcue Notes!\\n'}
       ]);
 
       final doc = QuillDeltaHelper.parseDocument(deltaJson);
       expect(doc, isNotNull);
       expect(QuillDeltaHelper.isDocumentEmpty(doc), isFalse);
-      expect(doc.toPlainText().contains('Hello Keeply Notes!'), isTrue);
+      expect(doc.toPlainText().contains('Hello Mindcue Notes!'), isTrue);
     });
 
     test('documentToJson serializes Delta correctly', () {

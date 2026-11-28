@@ -1,6 +1,6 @@
-import 'package:flutter/services.dart';
+﻿import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeply_notes/core/services/biometric_auth_service.dart';
+import 'package:mindcue_notes/core/services/biometric_auth_service.dart';
 import 'package:local_auth/local_auth.dart';
 
 class FakeLocalAuthentication extends Fake implements LocalAuthentication {

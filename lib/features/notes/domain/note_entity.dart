@@ -4,6 +4,7 @@ class NoteEntity {
   final String title;
   final String contentJson;
   final bool isPinned;
+  final bool isProtected;
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isDeleted;
@@ -14,6 +15,7 @@ class NoteEntity {
     required this.title,
     required this.contentJson,
     this.isPinned = false,
+    this.isProtected = false,
     required this.createdAt,
     required this.updatedAt,
     this.isDeleted = false,
@@ -25,6 +27,7 @@ class NoteEntity {
     String? title,
     String? contentJson,
     bool? isPinned,
+    bool? isProtected,
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? isDeleted,
@@ -35,6 +38,7 @@ class NoteEntity {
       title: title ?? this.title,
       contentJson: contentJson ?? this.contentJson,
       isPinned: isPinned ?? this.isPinned,
+      isProtected: isProtected ?? this.isProtected,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       isDeleted: isDeleted ?? this.isDeleted,
@@ -51,6 +55,7 @@ class NoteEntity {
           title == other.title &&
           contentJson == other.contentJson &&
           isPinned == other.isPinned &&
+          isProtected == other.isProtected &&
           createdAt == other.createdAt &&
           updatedAt == other.updatedAt &&
           isDeleted == other.isDeleted;

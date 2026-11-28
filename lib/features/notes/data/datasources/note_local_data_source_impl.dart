@@ -21,6 +21,7 @@ class NoteLocalDataSourceImpl implements NoteLocalDataSource {
         title: data.title,
         contentJson: data.contentJson,
         isPinned: data.isPinned,
+        isProtected: data.isProtected,
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
         isDeleted: data.isDeleted,
@@ -156,6 +157,7 @@ class NoteLocalDataSourceImpl implements NoteLocalDataSource {
     required String title,
     required String contentJson,
     required bool isPinned,
+    bool isProtected = false,
     required DateTime createdAt,
     required DateTime updatedAt,
   }) async {
@@ -165,13 +167,14 @@ class NoteLocalDataSourceImpl implements NoteLocalDataSource {
       title: Value(title),
       contentJson: Value(contentJson),
       isPinned: Value(isPinned),
+      isProtected: Value(isProtected),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       isDeleted: const Value(false),
     );
 
     await _db.into(_db.notes).insert(companion);
-    AppLogger.debug('NoteLocalDataSource: inserted note $id');
+    AppLogger.debug('NoteLocalDataSource: inserted note $id (isProtected=$isProtected)');
     return _toEntity(await (_db.select(_db.notes)
           ..where((n) => n.id.equals(id)))
         .getSingle());
@@ -184,6 +187,7 @@ class NoteLocalDataSourceImpl implements NoteLocalDataSource {
     required String title,
     required String contentJson,
     bool? isPinned,
+    bool? isProtected,
     required DateTime updatedAt,
   }) async {
     final companion = NotesCompanion(
@@ -191,12 +195,31 @@ class NoteLocalDataSourceImpl implements NoteLocalDataSource {
       title: Value(title),
       contentJson: Value(contentJson),
       isPinned: isPinned != null ? Value(isPinned) : const Value.absent(),
+      isProtected: isProtected != null ? Value(isProtected) : const Value.absent(),
       updatedAt: Value(updatedAt),
     );
 
     await (_db.update(_db.notes)..where((n) => n.id.equals(id)))
         .write(companion);
     AppLogger.debug('NoteLocalDataSource: updated note $id');
+    return _toEntity(await (_db.select(_db.notes)
+          ..where((n) => n.id.equals(id)))
+        .getSingle());
+  }
+
+  @override
+  Future<NoteEntity> updateNoteProtection(
+    String id,
+    bool isProtected,
+    DateTime updatedAt,
+  ) async {
+    await (_db.update(_db.notes)..where((n) => n.id.equals(id))).write(
+      NotesCompanion(
+        isProtected: Value(isProtected),
+        updatedAt: Value(updatedAt),
+      ),
+    );
+    AppLogger.debug('NoteLocalDataSource: set isProtected=$isProtected on note $id');
     return _toEntity(await (_db.select(_db.notes)
           ..where((n) => n.id.equals(id)))
         .getSingle());

@@ -1,10 +1,10 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
-import 'package:keeply_notes/features/sync/domain/entities/google_user_entity.dart';
-import 'package:keeply_notes/features/sync/domain/repositories/google_auth_repository.dart';
-import 'package:keeply_notes/features/sync/presentation/cubit/google_auth_cubit.dart';
-import 'package:keeply_notes/features/sync/presentation/cubit/google_auth_state.dart';
+import 'package:mindcue_notes/features/sync/domain/entities/google_user_entity.dart';
+import 'package:mindcue_notes/features/sync/domain/repositories/google_auth_repository.dart';
+import 'package:mindcue_notes/features/sync/presentation/cubit/google_auth_cubit.dart';
+import 'package:mindcue_notes/features/sync/presentation/cubit/google_auth_state.dart';
 
 class FakeGoogleAuthRepository implements GoogleAuthRepository {
   GoogleUserEntity? mockUser;
