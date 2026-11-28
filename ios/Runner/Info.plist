@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Keeply Notes</string>
+	<string>Mindcue Notes</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>keeply_notes</string>
+	<string>mindcue_notes</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -48,10 +48,10 @@
 
 	<!-- Privacy Descriptions for Biometrics, Camera, & Photos -->
 	<key>NSFaceIDUsageDescription</key>
-	<string>Keeply Notes uses Face ID to unlock protected folders.</string>
+	<string>Mindcue Notes uses Face ID to unlock protected folders.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Keeply Notes uses access to photo library to add attachments to your notes.</string>
+	<string>Mindcue Notes uses access to photo library to add attachments to your notes.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Keeply Notes uses camera access to capture photo attachments for notes.</string>
+	<string>Mindcue Notes uses camera access to capture photo attachments for notes.</string>
 </dict>
 </plist>
